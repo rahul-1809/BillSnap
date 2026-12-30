@@ -1,0 +1,116 @@
+@import "tailwindcss";
+
+:root {
+  --color-background: #f7f7f5;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f1f0ec;
+  --color-primary: #1b1b1b;
+  --color-on-primary: #ffffff;
+  --color-accent: #aa8453;
+  --color-accent-strong: #8a683c;
+  --color-teal: #09515e;
+  --color-teal-light: #148587;
+  --color-border: #eaeaea;
+  --color-border-strong: #d8d8d7;
+  --color-text: #1b1b1b;
+  --color-text-muted: #575856;
+  --color-success: #09515e;
+  --color-success-bg: #e6f2f3;
+  --color-warning: #8a683c;
+  --color-warning-bg: #f7f1e8;
+  --color-danger: #b42318;
+  --color-danger-bg: #fef3f2;
+  --color-ring: #09515e;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-full: 9999px;
+
+  --shadow-subtle: 0 4px 20px rgba(27, 27, 27, 0.06);
+}
+
+@theme inline {
+  --color-background: var(--color-background);
+  --color-surface: var(--color-surface);
+  --color-surface-muted: var(--color-surface-muted);
+  --color-primary: var(--color-primary);
+  --color-on-primary: var(--color-on-primary);
+  --color-accent: var(--color-accent);
+  --color-accent-strong: var(--color-accent-strong);
+  --color-teal: var(--color-teal);
+  --color-teal-light: var(--color-teal-light);
+  --color-border: var(--color-border);
+  --color-border-strong: var(--color-border-strong);
+  --color-text: var(--color-text);
+  --color-text-muted: var(--color-text-muted);
+  --color-success: var(--color-success);
+  --color-success-bg: var(--color-success-bg);
+  --color-warning: var(--color-warning);
+  --color-warning-bg: var(--color-warning-bg);
+  --color-danger: var(--color-danger);
+  --color-danger-bg: var(--color-danger-bg);
+  --color-ring: var(--color-ring);
+
+  --font-sans: var(--font-body), "Poppins", sans-serif;
+  --font-serif: var(--font-heading), "Libre Caslon Display", serif;
+  --font-heading: var(--font-heading), "Libre Caslon Display", serif;
+  --font-body: var(--font-body), "Poppins", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: var(--color-background);
+  color: var(--color-text);
+  font-family: var(--font-body), "Poppins", sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+h1,
+h2 {
+  font-family: var(--font-heading), "Libre Caslon Display", serif;
+  font-weight: 400;
+  color: var(--color-text);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
