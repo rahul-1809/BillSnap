@@ -10,10 +10,11 @@ import type { SessionUser } from "@/lib/auth-helpers";
 import {
   BILL_FILE_KEY_REGEX,
   approveSchema,
+  isValidCalendarDate,
   normalizeCategoryKey,
   reasonSchema,
 } from "@/lib/expense-schemas";
-import { ALLOWED_MIME_TYPES, MAX_FILE_SIZE_BYTES } from "@/lib/upload-validation";
+import { validateBillFile } from "@/lib/upload-validation";
 import type { db } from "@/db";
 
 export type ExpenseTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -440,24 +441,40 @@ export async function resubmitExpenseWithStore(
         message: "Invalid uploaded bill reference for this account.",
       };
     }
-    if (
-      !ALLOWED_MIME_TYPES.includes(
-        file.fileMimeType as (typeof ALLOWED_MIME_TYPES)[number]
-      )
-    ) {
+    const fileValidation = validateBillFile({
+      name: file.fileName,
+      mimeType: file.fileMimeType,
+      sizeBytes: file.fileSizeBytes,
+    });
+    if (!fileValidation.ok) {
       return {
         ok: false,
         code: "INVALID",
-        message: "Unsupported file type.",
+        message: fileValidation.error,
       };
     }
-    if (file.fileSizeBytes <= 0 || file.fileSizeBytes > MAX_FILE_SIZE_BYTES) {
+
+    const keyExtension = file.fileKey.slice(file.fileKey.lastIndexOf(".")).toLowerCase();
+    const keyValidation = validateBillFile({
+      name: `bill${keyExtension}`,
+      mimeType: file.fileMimeType,
+      sizeBytes: file.fileSizeBytes,
+    });
+    if (!keyValidation.ok) {
       return {
         ok: false,
         code: "INVALID",
-        message: "Uploaded file size is invalid or exceeds 15 MB.",
+        message: "Uploaded bill file type does not match its reference.",
       };
     }
+  }
+
+  if (ai?.aiBillDate && !isValidCalendarDate(ai.aiBillDate)) {
+    return {
+      ok: false,
+      code: "INVALID",
+      message: "Enter a valid calendar date (YYYY-MM-DD).",
+    };
   }
 
   // Validate required fields for staff or no-bill Director resubmissions
@@ -480,14 +497,14 @@ export async function resubmitExpenseWithStore(
     }
 
     if (actor.role !== "DIRECTOR") {
-      if (!fields.billDate) {
+      if (!fields.billDate || !isValidCalendarDate(fields.billDate)) {
         return {
           ok: false,
           code: "INVALID",
           message: "Please choose a valid bill date.",
         };
       }
-      if (!current.hasBill && !fields.noBillReason?.trim()) {
+      if (!current.hasBill && !file && !fields.noBillReason?.trim()) {
         return {
           ok: false,
           code: "INVALID",

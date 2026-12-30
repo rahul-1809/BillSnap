@@ -396,6 +396,99 @@ describe("resubmitExpenseWithStore", () => {
 
     expect(result).toMatchObject({ ok: false, code: "FORBIDDEN" });
   });
+
+  it("rejects invalid calendar dates on resubmit", async () => {
+    const expense = createExpense({
+      status: "SENT_BACK",
+      submittedById: ASSISTANT_A.id,
+    });
+    const { store } = createInMemoryStore({ expenses: [expense] });
+
+    const badBillDate = await resubmitExpenseWithStore(store, {
+      expenseId: expense.id,
+      actor: ASSISTANT_A,
+      fields: {
+        billDate: "2026-02-30",
+        amountPaise: 12000,
+        category: "Food",
+      },
+    });
+    expect(badBillDate).toMatchObject({ ok: false, code: "INVALID" });
+
+    const badAiDate = await resubmitExpenseWithStore(store, {
+      expenseId: expense.id,
+      actor: ASSISTANT_A,
+      fields: {
+        billDate: "2026-02-28",
+        amountPaise: 12000,
+        category: "Food",
+      },
+      ai: {
+        aiStatus: "SUCCESS",
+        aiBillDate: "2026-02-30",
+      },
+    });
+    expect(badAiDate).toMatchObject({ ok: false, code: "INVALID" });
+  });
+
+  it("allows staff to resubmit a no-bill expense with a newly attached bill and no noBillReason", async () => {
+    const expense = createExpense({
+      status: "SENT_BACK",
+      submittedById: ASSISTANT_A.id,
+      hasBill: false,
+      noBillReason: "Lost receipt",
+      fileKey: null,
+      fileName: null,
+      fileMimeType: null,
+      fileSizeBytes: null,
+    });
+    const { store, expenses } = createInMemoryStore({ expenses: [expense] });
+
+    const newKey = `bills/${ASSISTANT_A.id}/2026/12/33333333-3333-4333-8333-333333333334.pdf`;
+    const result = await resubmitExpenseWithStore(store, {
+      expenseId: expense.id,
+      actor: ASSISTANT_A,
+      fields: {
+        billDate: "2026-12-29",
+        amountPaise: 50000,
+        category: "Travel",
+        noBillReason: "",
+      },
+      file: {
+        fileKey: newKey,
+        fileName: "receipt.pdf",
+        fileMimeType: "application/pdf",
+        fileSizeBytes: 54321,
+      },
+    });
+
+    expect(result.ok).toBe(true);
+    expect(expenses.get(expense.id)?.status).toBe("PENDING");
+    expect(expenses.get(expense.id)?.hasBill).toBe(true);
+    expect(expenses.get(expense.id)?.fileKey).toBe(newKey);
+  });
+
+  it("rejects fileKey extension mismatch with fileMimeType on resubmit", async () => {
+    const expense = createExpense({
+      status: "SENT_BACK",
+      submittedById: DIRECTOR.id,
+    });
+    const { store } = createInMemoryStore({ expenses: [expense] });
+
+    const result = await resubmitExpenseWithStore(store, {
+      expenseId: expense.id,
+      actor: DIRECTOR,
+      fields: { category: "Food" },
+      file: {
+        fileKey: `bills/${DIRECTOR.id}/2026/12/44444444-4444-4444-8444-444444444445.pdf`,
+        fileName: "bill.jpg",
+        fileMimeType: "image/jpeg",
+        fileSizeBytes: 10000,
+      },
+    });
+
+    expect(result).toMatchObject({ ok: false, code: "INVALID" });
+  });
 });
 
 describe("softDeleteExpenseWithStore", () => {

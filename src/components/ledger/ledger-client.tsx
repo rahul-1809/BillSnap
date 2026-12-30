@@ -145,7 +145,7 @@ export function LedgerClient({
                   type="button"
                   onClick={() => setStatus(chip.value)}
                   className={[
-                    "min-h-[40px] rounded-[var(--radius-full)] border px-3.5 py-1.5 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap",
+                    "min-h-[44px] rounded-[var(--radius-full)] border px-3.5 py-1.5 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap",
                     active
                       ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-on-primary)]"
                       : "border-[var(--color-border-strong)] bg-[var(--color-surface)] text-[var(--color-text)] hover:bg-[var(--color-surface-muted)]",

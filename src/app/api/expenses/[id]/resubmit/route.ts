@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { AuthError, requireRole } from "@/lib/auth-helpers";
 import { resubmitExpense } from "@/lib/expenses";
+import { isValidCalendarDate } from "@/lib/expense-schemas";
 import { ALLOWED_MIME_TYPES, MAX_FILE_SIZE_BYTES } from "@/lib/upload-validation";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,12 @@ const UUID_REGEX =
 const resubmitRequestSchema = z.object({
   category: z.string().trim().min(1, "Please select or enter a category").max(80),
   notes: z.string().trim().max(1000).optional(),
-  billDate: z.string().trim().nullable().optional(),
+  billDate: z
+    .string()
+    .trim()
+    .refine(isValidCalendarDate, "Enter a valid calendar date (YYYY-MM-DD)")
+    .nullable()
+    .optional(),
   vendorName: z.string().trim().max(160).nullable().optional(),
   amountPaise: z.number().int().positive().nullable().optional(),
   noBillReason: z.string().trim().max(500).nullable().optional(),
@@ -29,7 +35,12 @@ const resubmitRequestSchema = z.object({
   ai: z
     .object({
       aiStatus: z.enum(["SUCCESS", "FAILED", "SKIPPED"]).optional(),
-      aiBillDate: z.string().nullable().optional(),
+      aiBillDate: z
+        .string()
+        .trim()
+        .refine(isValidCalendarDate, "Enter a valid calendar date (YYYY-MM-DD)")
+        .nullable()
+        .optional(),
       aiVendorName: z.string().nullable().optional(),
       aiAmountPaise: z.number().int().positive().nullable().optional(),
       aiSuggestedCategories: z.array(z.string().trim().min(1).max(80)).max(10).optional(),

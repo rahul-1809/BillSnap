@@ -317,7 +317,7 @@ export function ReviewPanel({
                     }
                   }}
                   className={[
-                    "min-h-[38px] rounded-[var(--radius-full)] border px-3 py-1 text-sm font-medium transition-colors cursor-pointer disabled:opacity-50",
+                    "min-h-[44px] rounded-[var(--radius-full)] border px-3 py-1 text-sm font-medium transition-colors cursor-pointer disabled:opacity-50",
                     selected
                       ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-on-primary)]"
                       : isSuggested

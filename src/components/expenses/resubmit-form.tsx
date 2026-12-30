@@ -431,7 +431,7 @@ export function ResubmitForm({
                   type="button"
                   onClick={() => setCategory(cat)}
                   className={[
-                    "min-h-[38px] rounded-[var(--radius-full)] border px-3 py-1 text-sm font-medium transition-colors cursor-pointer",
+                    "min-h-[44px] rounded-[var(--radius-full)] border px-3 py-1 text-sm font-medium transition-colors cursor-pointer",
                     selected
                       ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-on-primary)]"
                       : "border-[var(--color-border-strong)] bg-[var(--color-surface)] text-[var(--color-text)] hover:bg-[var(--color-surface-muted)]",
