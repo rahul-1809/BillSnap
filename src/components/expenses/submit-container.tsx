@@ -38,7 +38,7 @@ export function SubmitContainer({ role, categories }: SubmitContainerProps) {
         return {
           aiStatus: "FAILED",
           aiSuggestedCategories: [],
-          aiError: typeof data.error === "string" ? data.error : null,
+          aiError: typeof data.error === "string" ? data.error.slice(0, 500) : null,
         };
       }
 

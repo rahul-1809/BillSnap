@@ -7,7 +7,7 @@ import { AuthError, requireRole } from "@/lib/auth-helpers";
 import { BILL_FILE_KEY_REGEX } from "@/lib/expense-schemas";
 import { extractBillDetails } from "@/lib/gemini";
 import { getBillObjectBuffer } from "@/lib/r2";
-import { ALLOWED_MIME_TYPES } from "@/lib/upload-validation";
+import { ALLOWED_MIME_TYPES, validateBillFile } from "@/lib/upload-validation";
 
 export const dynamic = "force-dynamic";
 
@@ -58,6 +58,16 @@ export async function POST(request: Request) {
     );
   }
 
+  // Ensure fileKey extension matches declared fileMimeType
+  const typeMatch = validateBillFile({
+    name: fileKey,
+    mimeType: fileMimeType,
+    sizeBytes: 1,
+  });
+  if (!typeMatch.ok) {
+    return NextResponse.json({ error: typeMatch.error }, { status: 400 });
+  }
+
   let buffer: Buffer;
   try {
     buffer = await getBillObjectBuffer(fileKey);
@@ -91,11 +101,15 @@ export async function POST(request: Request) {
   });
 
   if (result.aiStatus === "FAILED") {
+    console.error("Gemini bill extraction failed:", result.error);
+    const sanitizedError = result.error.toLowerCase().includes("timed out")
+      ? "Bill extraction timed out"
+      : "Bill extraction failed";
     return NextResponse.json(
       {
         aiStatus: "FAILED",
         suggestedCategories: [],
-        error: result.error,
+        error: sanitizedError,
       },
       { status: 200 }
     );

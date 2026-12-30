@@ -12,6 +12,7 @@ import {
   WarningCircle,
   SpinnerGap,
   Trash,
+  Sparkle,
 } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -86,6 +87,16 @@ export function DirectorSubmitForm({
   const [submitting, setSubmitting] = React.useState(false);
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({});
   const [formError, setFormError] = React.useState<string | null>(null);
+
+  const aiSuggestedSet = React.useMemo(
+    () =>
+      new Set(
+        (aiData.aiSuggestedCategories ?? [])
+          .map((item) => item.trim().toLowerCase())
+          .filter(Boolean)
+      ),
+    [aiData.aiSuggestedCategories]
+  );
 
   const suggestedChips = React.useMemo(() => {
     const aiSuggested = aiData.aiSuggestedCategories ?? [];
@@ -493,6 +504,13 @@ export function DirectorSubmitForm({
             </span>
           </legend>
 
+          {aiSuggestedSet.size > 0 ? (
+            <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-warning)]">
+              <Sparkle size={14} weight="fill" aria-hidden="true" />
+              Suggested from bill
+            </p>
+          ) : null}
+
           <div
             className="flex flex-wrap gap-2"
             aria-describedby={fieldErrors.category ? "director-category-error" : undefined}
@@ -501,6 +519,7 @@ export function DirectorSubmitForm({
               const isSelected =
                 !customCategory.trim() &&
                 selectedCategory.toLowerCase() === cat.toLowerCase();
+              const isSuggested = aiSuggestedSet.has(cat.toLowerCase());
               return (
                 <button
                   key={cat}
@@ -517,13 +536,25 @@ export function DirectorSubmitForm({
                     "inline-flex items-center gap-1.5 min-h-[44px] rounded-[var(--radius-full)] border px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors cursor-pointer",
                     isSelected
                       ? "bg-[var(--color-primary)] text-[var(--color-on-primary)] border-[var(--color-primary)]"
-                      : "bg-[var(--color-surface)] text-[var(--color-text)] border-[var(--color-border-strong)] hover:bg-[var(--color-surface-muted)]",
+                      : isSuggested
+                        ? "border-[var(--color-accent)] bg-[var(--color-warning-bg)] text-[var(--color-text)] hover:bg-[var(--color-warning-bg)]/80"
+                        : "bg-[var(--color-surface)] text-[var(--color-text)] border-[var(--color-border-strong)] hover:bg-[var(--color-surface-muted)]",
                   ].join(" ")}
                 >
                   {isSelected ? (
                     <Check size={16} weight="bold" aria-hidden="true" />
+                  ) : isSuggested ? (
+                    <Sparkle
+                      size={14}
+                      weight="fill"
+                      className="text-[var(--color-warning)]"
+                      aria-hidden="true"
+                    />
                   ) : null}
                   {cat}
+                  {isSuggested && !isSelected ? (
+                    <span className="sr-only"> (suggested)</span>
+                  ) : null}
                 </button>
               );
             })}
