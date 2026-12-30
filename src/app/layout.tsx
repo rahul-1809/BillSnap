@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Libre_Caslon_Display, Poppins } from "next/font/google";
+import { ServiceWorkerRegister } from "@/components/pwa/service-worker-register";
 import "./globals.css";
 
 const libreCaslonDisplay = Libre_Caslon_Display({
@@ -20,6 +21,19 @@ export const metadata: Metadata = {
   title: "BillSnap — Granford Hospitality",
   description:
     "Internal expense capture, review, and reporting for Granford Hospitality.",
+  applicationName: "BillSnap",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "BillSnap",
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: "/icons/icon-192.png",
+  },
 };
 
 export const viewport: Viewport = {
@@ -40,6 +54,7 @@ export default function RootLayout({
       className={`${libreCaslonDisplay.variable} ${poppins.variable}`}
     >
       <body className="min-h-screen bg-[var(--color-background)] text-[var(--color-text)] font-sans antialiased">
+        <ServiceWorkerRegister />
         {children}
       </body>
     </html>
