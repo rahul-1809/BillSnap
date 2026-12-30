@@ -1,0 +1,230 @@
+import { describe, expect, it } from "vitest";
+import {
+  ALLOWED_MIME_TYPES,
+  MAX_FILE_SIZE_BYTES,
+  validateBillFile,
+} from "@/lib/upload-validation";
+import {
+  approveSchema,
+  directorSubmitSchema,
+  reasonSchema,
+  staffSubmitSchema,
+} from "@/lib/expense-schemas";
+
+describe("validateBillFile", () => {
+  it("exports allowed MIME types and 15 MB max size", () => {
+    expect(ALLOWED_MIME_TYPES).toEqual([
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/heic",
+      "image/heif",
+      "application/pdf",
+    ]);
+    expect(MAX_FILE_SIZE_BYTES).toBe(15 * 1024 * 1024);
+  });
+
+  it.each([
+    { name: "receipt.jpg", mimeType: "image/jpeg", sizeBytes: 1024 },
+    { name: "receipt.JPEG", mimeType: "image/jpeg", sizeBytes: 2048 },
+    { name: "invoice.png", mimeType: "image/png", sizeBytes: 5000 },
+    { name: "snap.webp", mimeType: "image/webp", sizeBytes: 4096 },
+    { name: "iphone.heic", mimeType: "image/heic", sizeBytes: 10240 },
+    { name: "iphone.heif", mimeType: "image/heif", sizeBytes: 10240 },
+    { name: "bill.pdf", mimeType: "application/pdf", sizeBytes: 50000 },
+  ])("accepts valid file $name ($mimeType)", (meta) => {
+    expect(validateBillFile(meta)).toEqual({ ok: true });
+  });
+
+  it("rejects .doc and .docx files", () => {
+    const docResult = validateBillFile({
+      name: "bill.doc",
+      mimeType: "application/msword",
+      sizeBytes: 1024,
+    });
+    expect(docResult.ok).toBe(false);
+
+    const docxResult = validateBillFile({
+      name: "bill.docx",
+      mimeType:
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      sizeBytes: 1024,
+    });
+    expect(docxResult.ok).toBe(false);
+  });
+
+  it("rejects spoofed MIME types and mismatched extensions", () => {
+    const spoofed = validateBillFile({
+      name: "bill.jpg",
+      mimeType: "application/octet-stream",
+      sizeBytes: 1024,
+    });
+    expect(spoofed.ok).toBe(false);
+
+    const mismatched = validateBillFile({
+      name: "bill.pdf",
+      mimeType: "image/jpeg",
+      sizeBytes: 1024,
+    });
+    expect(mismatched.ok).toBe(false);
+
+    const noExt = validateBillFile({
+      name: "bill",
+      mimeType: "image/jpeg",
+      sizeBytes: 1024,
+    });
+    expect(noExt.ok).toBe(false);
+  });
+
+  it("rejects empty files and files over 15 MB", () => {
+    expect(
+      validateBillFile({
+        name: "empty.jpg",
+        mimeType: "image/jpeg",
+        sizeBytes: 0,
+      }).ok
+    ).toBe(false);
+
+    expect(
+      validateBillFile({
+        name: "huge.pdf",
+        mimeType: "application/pdf",
+        sizeBytes: 16 * 1024 * 1024,
+      }).ok
+    ).toBe(false);
+
+    expect(
+      validateBillFile({
+        name: "exact-limit.pdf",
+        mimeType: "application/pdf",
+        sizeBytes: MAX_FILE_SIZE_BYTES,
+      })
+    ).toEqual({ ok: true });
+  });
+});
+
+describe("expense-schemas", () => {
+  describe("directorSubmitSchema", () => {
+    it("accepts a Director bill upload with only category and notes", () => {
+      const parsed = directorSubmitSchema.safeParse({
+        hasBill: true,
+        category: "Food",
+        notes: "Client lunch",
+        fileKey: "bills/2026/12/abc.jpg",
+        fileName: "lunch.jpg",
+        fileMimeType: "image/jpeg",
+        fileSizeBytes: 12345,
+      });
+      expect(parsed.success).toBe(true);
+    });
+
+    it("accepts a Director no-bill submission with positive amount and notes", () => {
+      const parsed = directorSubmitSchema.safeParse({
+        hasBill: false,
+        amountPaise: 45000,
+        category: "Transport",
+        notes: "Auto fare from airport",
+      });
+      expect(parsed.success).toBe(true);
+    });
+
+    it("rejects Director no-bill submission with zero or negative amount", () => {
+      expect(
+        directorSubmitSchema.safeParse({
+          hasBill: false,
+          amountPaise: 0,
+          category: "Transport",
+          notes: "Auto fare",
+        }).success
+      ).toBe(false);
+
+      expect(
+        directorSubmitSchema.safeParse({
+          hasBill: false,
+          amountPaise: -100,
+          category: "Transport",
+          notes: "Auto fare",
+        }).success
+      ).toBe(false);
+    });
+  });
+
+  describe("staffSubmitSchema", () => {
+    it("accepts valid staff bill submission", () => {
+      const parsed = staffSubmitSchema.safeParse({
+        hasBill: true,
+        billDate: "2026-12-30",
+        vendorName: "Swiggy",
+        amountPaise: 125050,
+        category: "Food",
+        notes: "Team dinner",
+        fileKey: "bills/2026/12/xyz.pdf",
+        fileName: "receipt.pdf",
+        fileMimeType: "application/pdf",
+        fileSizeBytes: 5000,
+      });
+      expect(parsed.success).toBe(true);
+    });
+
+    it("requires noBillReason when hasBill is false", () => {
+      expect(
+        staffSubmitSchema.safeParse({
+          hasBill: false,
+          billDate: "2026-12-30",
+          amountPaise: 10000,
+          category: "Transport",
+          notes: "Cash auto",
+          noBillReason: "   ",
+        }).success
+      ).toBe(false);
+
+      expect(
+        staffSubmitSchema.safeParse({
+          hasBill: false,
+          billDate: "2026-12-30",
+          amountPaise: 10000,
+          category: "Transport",
+          notes: "Cash auto",
+          noBillReason: "Metered auto does not provide printed receipt",
+        }).success
+      ).toBe(true);
+    });
+  });
+
+  describe("approveSchema", () => {
+    it("allows optional vendorName and requires positive amountPaise", () => {
+      expect(
+        approveSchema.safeParse({
+          billDate: "2026-12-30",
+          amountPaise: 50000,
+          category: "Travel",
+        }).success
+      ).toBe(true);
+
+      expect(
+        approveSchema.safeParse({
+          billDate: "2026-12-30",
+          amountPaise: 0,
+          category: "Travel",
+        }).success
+      ).toBe(false);
+
+      expect(
+        approveSchema.safeParse({
+          billDate: "2026-12-30",
+          amountPaise: -100,
+          category: "Travel",
+        }).success
+      ).toBe(false);
+    });
+  });
+
+  describe("reasonSchema", () => {
+    it("trims and rejects empty reasons", () => {
+      expect(reasonSchema.safeParse({ reason: "   " }).success).toBe(false);
+      expect(reasonSchema.safeParse({ reason: "Blurry photo" }).success).toBe(
+        true
+      );
+    });
+  });
+});
