@@ -37,9 +37,12 @@ export async function GET(request: NextRequest) {
 
     const rows = await db
       .select({
+        id: expenses.id,
         status: expenses.status,
         billDate: expenses.billDate,
         amountPaise: expenses.amountPaise,
+        aiAmountPaise: expenses.aiAmountPaise,
+        vendorName: expenses.vendorName,
         category: expenses.category,
       })
       .from(expenses)

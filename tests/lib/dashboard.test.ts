@@ -118,12 +118,75 @@ describe("computeDashboardMetrics", () => {
     const result = computeDashboardMetrics([]);
     expect(result).toEqual({
       totalSpendPaise: 0,
+      previousPeriodSpendPaise: null,
+      spendDeltaPct: null,
       approvedCount: 0,
+      averageBillPaise: 0,
       pendingCount: 0,
+      pendingAmountPaise: 0,
+      topCategory: null,
+      useDailyTrend: false,
+      dailyTrend: [],
       monthlyTrend: [],
       categoryBreakdown: [],
+      topVendors: [],
+      recentApproved: [],
       range: { from: null, to: null },
     });
+  });
+
+  it("computes previous period delta, pending amount, top vendors, daily trend, and recent approved", () => {
+    const rows: DashboardExpenseRow[] = [
+      {
+        id: "prev-1",
+        status: "APPROVED",
+        billDate: "2026-11-15",
+        amountPaise: 100000,
+        vendorName: "Cafe Old",
+        category: "Food",
+      },
+      {
+        id: "curr-1",
+        status: "APPROVED",
+        billDate: "2026-12-05",
+        amountPaise: 100000,
+        vendorName: "Grand Cafe",
+        category: "Food",
+      },
+      {
+        id: "curr-2",
+        status: "APPROVED",
+        billDate: "2026-12-10",
+        amountPaise: 50000,
+        vendorName: "IndiGo",
+        category: "Travel",
+      },
+      {
+        id: "pend-1",
+        status: "PENDING",
+        billDate: null,
+        amountPaise: null,
+        aiAmountPaise: 25000,
+        category: "Food",
+      },
+    ];
+
+    const metrics = computeDashboardMetrics(rows, {
+      from: "2026-12-01",
+      to: "2026-12-30",
+    });
+
+    expect(metrics.totalSpendPaise).toBe(150000);
+    expect(metrics.previousPeriodSpendPaise).toBe(100000);
+    expect(metrics.spendDeltaPct).toBe(50);
+    expect(metrics.averageBillPaise).toBe(75000);
+    expect(metrics.pendingCount).toBe(1);
+    expect(metrics.pendingAmountPaise).toBe(25000);
+    expect(metrics.useDailyTrend).toBe(true);
+    expect(metrics.dailyTrend).toHaveLength(30);
+    expect(metrics.topCategory?.category).toBe("Food");
+    expect(metrics.topVendors[0].vendor).toBe("Grand Cafe");
+    expect(metrics.recentApproved.map((r) => r.id)).toEqual(["curr-2", "curr-1"]);
   });
 
   it("sorts categories descending by spend and monthly trend ascending by YYYY-MM", () => {

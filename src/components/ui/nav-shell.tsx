@@ -11,7 +11,6 @@ import {
   ClipboardText,
   Table,
   ChartBar,
-  DownloadSimple,
   UsersThree,
   SignOut,
   DotsThree,
@@ -55,12 +54,6 @@ const NAV_ITEMS: NavItem[] = [
     href: "/ledger",
     label: "Ledger",
     icon: Table,
-    roles: ["DIRECTOR", "MANAGER"],
-  },
-  {
-    href: "/exports",
-    label: "Exports",
-    icon: DownloadSimple,
     roles: ["DIRECTOR", "MANAGER"],
   },
   {

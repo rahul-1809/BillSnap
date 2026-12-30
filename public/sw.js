@@ -1,7 +1,7 @@
 // BillSnap lightweight service worker.
 // Security rule: NEVER cache private /api/* responses or authenticated HTML pages.
 
-const CACHE_NAME = "billsnap-static-v2";
+const CACHE_NAME = "billsnap-static-v3";
 const STATIC_ASSETS = [
   "/icons/icon-192.png",
   "/icons/icon-512.png",

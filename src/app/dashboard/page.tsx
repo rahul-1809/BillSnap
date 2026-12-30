@@ -35,9 +35,12 @@ export default async function DashboardPage() {
 
   const rows = await db
     .select({
+      id: expenses.id,
       status: expenses.status,
       billDate: expenses.billDate,
       amountPaise: expenses.amountPaise,
+      aiAmountPaise: expenses.aiAmountPaise,
+      vendorName: expenses.vendorName,
       category: expenses.category,
     })
     .from(expenses)
@@ -47,17 +50,7 @@ export default async function DashboardPage() {
 
   return (
     <NavShell user={session.user}>
-      <div className="mx-auto max-w-6xl flex flex-col gap-6">
-        <header className="flex flex-col gap-1">
-          <h1 className="text-3xl tracking-tight text-[var(--color-text)]">
-            Expense Dashboard
-          </h1>
-          <p className="text-sm sm:text-base text-[var(--color-text-muted)]">
-            Approved company spend, monthly trends, and pending bills for
-            Granford Hospitality.
-          </p>
-        </header>
-
+      <div className="mx-auto max-w-6xl">
         <SpendCharts
           initialMetrics={initialMetrics}
           initialPreset="this-month"

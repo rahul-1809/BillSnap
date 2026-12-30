@@ -6,8 +6,8 @@ import {
   ResponsiveContainer,
   AreaChart,
   Area,
-  BarChart,
-  Bar,
+  PieChart,
+  Pie,
   Cell,
   XAxis,
   YAxis,
@@ -16,21 +16,27 @@ import {
 } from "recharts";
 import {
   CurrencyInr,
-  CheckCircle,
   Clock,
-  CalendarBlank,
+  Tag,
+  Receipt,
+  DownloadSimple,
   ArrowRight,
+  TrendUp,
+  TrendDown,
+  CalendarBlank,
+  Storefront,
+  Warning,
 } from "@phosphor-icons/react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { ExportModal } from "@/components/dashboard/export-modal";
 import { formatInr } from "@/lib/money";
 import type { DashboardMetrics } from "@/lib/dashboard";
 import type { UserRole } from "@/db/schema";
 
 /**
- * Brand-harmonized chart palette matching `design-system/billsnap/MASTER.md`
- * and `design-system/billsnap/pages/dashboard.md`:
- * teal, teal-light, accent, deep bronze, accent-strong, primary.
+ * Brand-harmonized chart palette matching `design-system/billsnap/MASTER.md`:
+ * deep teal, teal-light, antique gold, bronze, darkened gold, obsidian.
  */
 const CHART_COLORS = {
   trendStroke: "#09515E",
@@ -46,18 +52,12 @@ const CHART_COLORS = {
   ],
 } as const;
 
-type DatePreset = "this-month" | "last-3-months" | "all" | "custom";
+type DatePreset = "this-month" | "last-3-months" | "custom";
 
 function formatCompactInr(rupees: number): string {
-  if (rupees >= 10000000) {
-    return `₹${(rupees / 10000000).toFixed(1)}Cr`;
-  }
-  if (rupees >= 100000) {
-    return `₹${(rupees / 100000).toFixed(1)}L`;
-  }
-  if (rupees >= 1000) {
-    return `₹${Math.round(rupees / 1000)}k`;
-  }
+  if (rupees >= 10000000) return `₹${(rupees / 10000000).toFixed(1)}Cr`;
+  if (rupees >= 100000) return `₹${(rupees / 100000).toFixed(1)}L`;
+  if (rupees >= 1000) return `₹${Math.round(rupees / 1000)}k`;
   return `₹${Math.round(rupees)}`;
 }
 
@@ -75,6 +75,17 @@ function getMonthBounds(offsetMonthsFromNow = 0): { from: string; to: string } {
   };
 }
 
+function formatShortDate(isoDate: string | null): string {
+  if (!isoDate) return "—";
+  const parsed = new Date(`${isoDate}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return isoDate;
+  return parsed.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+}
+
 export interface SpendChartsProps {
   initialMetrics: DashboardMetrics;
   initialPreset: DatePreset;
@@ -90,8 +101,33 @@ export function SpendCharts({
   const [preset, setPreset] = React.useState<DatePreset>(initialPreset);
   const [from, setFrom] = React.useState<string>(initialMetrics.range.from ?? "");
   const [to, setTo] = React.useState<string>(initialMetrics.range.to ?? "");
+  const [customOpen, setCustomOpen] = React.useState(false);
+  const [exportOpen, setExportOpen] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+
+  const customPopoverRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!customOpen) return;
+    function onDocClick(e: MouseEvent) {
+      if (
+        customPopoverRef.current &&
+        !customPopoverRef.current.contains(e.target as Node)
+      ) {
+        setCustomOpen(false);
+      }
+    }
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setCustomOpen(false);
+    }
+    document.addEventListener("mousedown", onDocClick);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [customOpen]);
 
   const fetchMetrics = React.useCallback(
     async (nextFrom: string | null, nextTo: string | null) => {
@@ -120,23 +156,13 @@ export function SpendCharts({
     []
   );
 
-  function handlePreset(nextPreset: DatePreset) {
+  function handlePreset(nextPreset: "this-month" | "last-3-months") {
+    setCustomOpen(false);
     setPreset(nextPreset);
-    if (nextPreset === "this-month") {
-      const bounds = getMonthBounds(0);
-      setFrom(bounds.from);
-      setTo(bounds.to);
-      void fetchMetrics(bounds.from, bounds.to);
-    } else if (nextPreset === "last-3-months") {
-      const bounds = getMonthBounds(-2);
-      setFrom(bounds.from);
-      setTo(bounds.to);
-      void fetchMetrics(bounds.from, bounds.to);
-    } else if (nextPreset === "all") {
-      setFrom("");
-      setTo("");
-      void fetchMetrics(null, null);
-    }
+    const bounds = getMonthBounds(nextPreset === "this-month" ? 0 : -2);
+    setFrom(bounds.from);
+    setTo(bounds.to);
+    void fetchMetrics(bounds.from, bounds.to);
   }
 
   function handleCustomApply(e: React.FormEvent) {
@@ -146,231 +172,319 @@ export function SpendCharts({
       return;
     }
     setPreset("custom");
+    setCustomOpen(false);
     void fetchMetrics(from || null, to || null);
   }
 
-  const trendData = React.useMemo(
-    () =>
-      metrics.monthlyTrend.map((point) => ({
-        month: point.month,
+  const trendData = React.useMemo(() => {
+    if (metrics.useDailyTrend) {
+      return metrics.dailyTrend.map((point) => ({
+        key: point.date,
         label: point.label,
         rupees: point.totalPaise / 100,
         totalPaise: point.totalPaise,
         count: point.count,
-      })),
-    [metrics.monthlyTrend]
-  );
+      }));
+    }
+    return metrics.monthlyTrend.map((point) => ({
+      key: point.month,
+      label: point.label,
+      rupees: point.totalPaise / 100,
+      totalPaise: point.totalPaise,
+      count: point.count,
+    }));
+  }, [metrics.useDailyTrend, metrics.dailyTrend, metrics.monthlyTrend]);
 
   const categoryData = React.useMemo(
     () =>
       metrics.categoryBreakdown.map((item, idx) => ({
-        category: item.category,
+        ...item,
         rupees: item.totalPaise / 100,
-        totalPaise: item.totalPaise,
-        count: item.count,
-        percentage: item.percentage,
         fill: CHART_COLORS.categories[idx % CHART_COLORS.categories.length],
       })),
     [metrics.categoryBreakdown]
   );
 
-  const categoryChartHeight = Math.max(240, categoryData.length * 46 + 32);
+  const maxVendorPaise = metrics.topVendors[0]?.totalPaise ?? 0;
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* Date range filter bar */}
-      <Card className="p-4 sm:p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div className="flex flex-col gap-2">
-            <span className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--color-text-muted)]">
-              <CalendarBlank size={16} aria-hidden="true" />
-              Date range (by bill date)
-            </span>
-            <div
-              className="flex flex-wrap gap-2"
-              role="group"
-              aria-label="Date range presets"
+    <div className="flex flex-col gap-5 sm:gap-6">
+      {/* Compact Header Row: Spend Overview  [This Month] [3M] [Custom]  [Export] */}
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="font-serif text-3xl tracking-tight text-[var(--color-primary)]">
+          Spend Overview
+        </h1>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="inline-flex items-center rounded-[var(--radius-full)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] p-1"
+            role="group"
+            aria-label="Dashboard date range"
+          >
+            <button
+              type="button"
+              onClick={() => handlePreset("this-month")}
+              aria-pressed={preset === "this-month"}
+              className={[
+                "min-h-[38px] rounded-[var(--radius-full)] px-3.5 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap",
+                preset === "this-month"
+                  ? "bg-[var(--color-primary)] text-[var(--color-on-primary)]"
+                  : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]",
+              ].join(" ")}
             >
-              {(
-                [
-                  { id: "this-month", label: "This month" },
-                  { id: "last-3-months", label: "Last 3 months" },
-                  { id: "all", label: "All time" },
-                ] as const
-              ).map((item) => {
-                const active = preset === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handlePreset(item.id)}
-                    aria-pressed={active}
-                    className={[
-                      "min-h-[44px] rounded-[var(--radius-full)] px-4 py-2 text-sm font-medium border transition-colors cursor-pointer",
-                      active
-                        ? "bg-[var(--color-primary)] text-[var(--color-on-primary)] border-[var(--color-primary)]"
-                        : "bg-[var(--color-surface)] text-[var(--color-text)] border-[var(--color-border-strong)] hover:bg-[var(--color-surface-muted)]",
-                    ].join(" ")}
-                  >
-                    {item.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+              This Month
+            </button>
+            <button
+              type="button"
+              onClick={() => handlePreset("last-3-months")}
+              aria-pressed={preset === "last-3-months"}
+              className={[
+                "min-h-[38px] rounded-[var(--radius-full)] px-3.5 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap",
+                preset === "last-3-months"
+                  ? "bg-[var(--color-primary)] text-[var(--color-on-primary)]"
+                  : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]",
+              ].join(" ")}
+            >
+              3M
+            </button>
 
-          <form
-            onSubmit={handleCustomApply}
-            className="flex flex-col gap-3 sm:flex-row sm:items-end"
-          >
-            <div className="flex flex-col gap-1">
-              <label
-                htmlFor="dashboard-from"
-                className="text-xs font-medium text-[var(--color-text-muted)]"
+            <div className="relative" ref={customPopoverRef}>
+              <button
+                type="button"
+                onClick={() => setCustomOpen((prev) => !prev)}
+                aria-expanded={customOpen}
+                aria-pressed={preset === "custom"}
+                className={[
+                  "min-h-[38px] inline-flex items-center gap-1.5 rounded-[var(--radius-full)] px-3.5 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap",
+                  preset === "custom"
+                    ? "bg-[var(--color-primary)] text-[var(--color-on-primary)]"
+                    : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]",
+                ].join(" ")}
               >
-                From
-              </label>
-              <input
-                id="dashboard-from"
-                type="date"
-                value={from}
-                onChange={(e) => {
-                  setFrom(e.target.value);
-                  setPreset("custom");
-                }}
-                className="min-h-[44px] rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-3 text-sm text-[var(--color-text)]"
-              />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label
-                htmlFor="dashboard-to"
-                className="text-xs font-medium text-[var(--color-text-muted)]"
-              >
-                To
-              </label>
-              <input
-                id="dashboard-to"
-                type="date"
-                value={to}
-                onChange={(e) => {
-                  setTo(e.target.value);
-                  setPreset("custom");
-                }}
-                className="min-h-[44px] rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-3 text-sm text-[var(--color-text)]"
-              />
-            </div>
-            <Button type="submit" variant="secondary" disabled={loading}>
-              {loading ? "Loading…" : "Apply"}
-            </Button>
-          </form>
-        </div>
+                <CalendarBlank size={15} aria-hidden="true" />
+                Custom
+              </button>
 
-        {error ? (
-          <p
-            role="alert"
-            className="mt-3 text-sm font-medium text-[var(--color-danger)]"
-          >
-            {error}
-          </p>
-        ) : null}
-      </Card>
-
-      {/* Top row KPI cards */}
-      <section
-        aria-label="Key expense metrics"
-        className="grid grid-cols-1 gap-4 md:grid-cols-3"
-      >
-        <Card className="border-t-2 border-t-[var(--color-accent)]">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex flex-col gap-1 min-w-0">
-              <span className="text-sm font-medium text-[var(--color-text-muted)]">
-                Total Spend
-              </span>
-              <span className="text-2xl sm:text-3xl font-semibold text-[var(--color-text)] tabular-nums truncate">
-                {formatInr(metrics.totalSpendPaise)}
-              </span>
-              <span className="text-xs text-[var(--color-text-muted)]">
-                Approved expenses in selected period
-              </span>
-            </div>
-            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-[var(--color-warning-bg)] text-[var(--color-accent-strong)]">
-              <CurrencyInr size={22} weight="regular" aria-hidden="true" />
-            </span>
-          </div>
-        </Card>
-
-        <Card className="border-t-2 border-t-[var(--color-teal)]">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex flex-col gap-1 min-w-0">
-              <span className="text-sm font-medium text-[var(--color-text-muted)]">
-                Approved Bills
-              </span>
-              <span className="text-2xl sm:text-3xl font-semibold text-[var(--color-text)] tabular-nums">
-                {metrics.approvedCount}
-              </span>
-              <span className="text-xs text-[var(--color-text-muted)]">
-                Verified permanent records
-              </span>
-            </div>
-            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-[var(--color-success-bg)] text-[var(--color-teal)]">
-              <CheckCircle size={22} weight="regular" aria-hidden="true" />
-            </span>
-          </div>
-        </Card>
-
-        <Card className="border-t-2 border-t-[var(--color-warning)]">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex flex-col gap-1 min-w-0">
-              <span className="text-sm font-medium text-[var(--color-text-muted)]">
-                Pending Company Bills
-              </span>
-              <span className="text-2xl sm:text-3xl font-semibold text-[var(--color-text)] tabular-nums">
-                {metrics.pendingCount}
-              </span>
-              {role === "MANAGER" ? (
-                <Link
-                  href="/review"
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[var(--color-accent-strong)] hover:underline"
+              {customOpen && (
+                <form
+                  onSubmit={handleCustomApply}
+                  className="absolute right-0 top-[calc(100%+8px)] z-40 w-[280px] rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[0_12px_32px_rgba(27,27,27,0.12)] flex flex-col gap-3"
                 >
-                  Open review queue
-                  <ArrowRight size={12} aria-hidden="true" />
-                </Link>
-              ) : (
-                <span className="text-xs text-[var(--color-text-muted)]">
-                  Awaiting review across company
-                </span>
+                  <div className="flex flex-col gap-1">
+                    <label
+                      htmlFor="dashboard-custom-from"
+                      className="text-xs font-medium text-[var(--color-text-muted)]"
+                    >
+                      From
+                    </label>
+                    <input
+                      id="dashboard-custom-from"
+                      type="date"
+                      value={from}
+                      onChange={(e) => setFrom(e.target.value)}
+                      className="min-h-[44px] rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-3 text-sm text-[var(--color-text)]"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label
+                      htmlFor="dashboard-custom-to"
+                      className="text-xs font-medium text-[var(--color-text-muted)]"
+                    >
+                      To
+                    </label>
+                    <input
+                      id="dashboard-custom-to"
+                      type="date"
+                      value={to}
+                      onChange={(e) => setTo(e.target.value)}
+                      className="min-h-[44px] rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-3 text-sm text-[var(--color-text)]"
+                    />
+                  </div>
+                  <Button type="submit" disabled={loading}>
+                    Apply Range
+                  </Button>
+                </form>
               )}
             </div>
-            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-[var(--color-warning-bg)] text-[var(--color-warning)]">
-              <Clock size={22} weight="regular" aria-hidden="true" />
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setExportOpen(true)}
+            className="min-h-[44px] inline-flex items-center gap-2 rounded-[var(--radius-full)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-4 text-sm font-medium text-[var(--color-primary)] hover:bg-[var(--color-surface-muted)] transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <DownloadSimple size={16} aria-hidden="true" />
+            Export
+          </button>
+        </div>
+      </header>
+
+      {error && (
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] px-4 py-3 text-sm text-[var(--color-danger)]"
+        >
+          <Warning size={18} className="shrink-0" aria-hidden="true" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {/* Top Row: 4 Crisp Money-Verdict KPI Cards */}
+      <section
+        aria-label="Key spend metrics"
+        className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 transition-opacity ${
+          loading ? "opacity-60" : "opacity-100"
+        }`}
+      >
+        {/* 1. Approved Spend */}
+        <Card className="p-5 border-t-2 border-t-[var(--color-teal)] flex flex-col justify-between gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium uppercase tracking-wide text-[var(--color-text-muted)]">
+              Approved Spend
+            </span>
+            <CurrencyInr
+              size={18}
+              className="text-[var(--color-teal)]"
+              aria-hidden="true"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-2xl font-semibold tracking-tight text-[var(--color-primary)] tabular-nums">
+              {formatInr(metrics.totalSpendPaise)}
+            </span>
+            {metrics.spendDeltaPct !== null ? (
+              <span
+                className={[
+                  "inline-flex items-center gap-1 self-start rounded-[var(--radius-full)] px-2 py-0.5 text-xs font-medium tabular-nums",
+                  metrics.spendDeltaPct > 0
+                    ? "bg-[var(--color-warning-bg)] text-[var(--color-warning)]"
+                    : "bg-[var(--color-success-bg)] text-[var(--color-success)]",
+                ].join(" ")}
+              >
+                {metrics.spendDeltaPct > 0 ? (
+                  <TrendUp size={13} aria-hidden="true" />
+                ) : (
+                  <TrendDown size={13} aria-hidden="true" />
+                )}
+                {Math.abs(metrics.spendDeltaPct)}% vs prev
+              </span>
+            ) : (
+              <span className="text-xs text-[var(--color-text-muted)]">
+                {metrics.range.from && metrics.range.to
+                  ? `${formatShortDate(metrics.range.from)} – ${formatShortDate(metrics.range.to)}`
+                  : "All approved records"}
+              </span>
+            )}
+          </div>
+        </Card>
+
+        {/* 2. Pending Cash-in-Flight */}
+        <Card className="p-5 border-t-2 border-t-[var(--color-accent)] flex flex-col justify-between gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium uppercase tracking-wide text-[var(--color-text-muted)]">
+              Pending Review
+            </span>
+            <Clock
+              size={18}
+              className="text-[var(--color-warning)]"
+              aria-hidden="true"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-2xl font-semibold tracking-tight text-[var(--color-primary)] tabular-nums">
+              {metrics.pendingCount} bill{metrics.pendingCount === 1 ? "" : "s"}
+            </span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-[var(--color-text-muted)] tabular-nums">
+                {metrics.pendingAmountPaise > 0
+                  ? `${formatInr(metrics.pendingAmountPaise)} waiting`
+                  : "Company-wide queue"}
+              </span>
+              {role === "MANAGER" && metrics.pendingCount > 0 && (
+                <Link
+                  href="/review"
+                  className="inline-flex items-center gap-0.5 text-xs font-medium text-[var(--color-warning)] hover:underline"
+                >
+                  Review
+                  <ArrowRight size={12} aria-hidden="true" />
+                </Link>
+              )}
+            </div>
+          </div>
+        </Card>
+
+        {/* 3. Top Category */}
+        <Card className="p-5 flex flex-col justify-between gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium uppercase tracking-wide text-[var(--color-text-muted)]">
+              Top Category
+            </span>
+            <Tag
+              size={18}
+              className="text-[var(--color-text-muted)]"
+              aria-hidden="true"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-2xl font-semibold tracking-tight text-[var(--color-primary)] truncate">
+              {metrics.topCategory ? metrics.topCategory.category : "—"}
+            </span>
+            <span className="text-xs text-[var(--color-text-muted)] tabular-nums">
+              {metrics.topCategory
+                ? `${formatInr(metrics.topCategory.totalPaise)} · ${metrics.topCategory.percentage}% of spend`
+                : "No approved spend yet"}
+            </span>
+          </div>
+        </Card>
+
+        {/* 4. Avg. Bill Size */}
+        <Card className="p-5 flex flex-col justify-between gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium uppercase tracking-wide text-[var(--color-text-muted)]">
+              Avg. Bill Size
+            </span>
+            <Receipt
+              size={18}
+              className="text-[var(--color-text-muted)]"
+              aria-hidden="true"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-2xl font-semibold tracking-tight text-[var(--color-primary)] tabular-nums">
+              {formatInr(metrics.averageBillPaise)}
+            </span>
+            <span className="text-xs text-[var(--color-text-muted)] tabular-nums">
+              {metrics.approvedCount} approved bill
+              {metrics.approvedCount === 1 ? "" : "s"}
             </span>
           </div>
         </Card>
       </section>
 
-      {/* Charts grid */}
-      <div
-        className={[
-          "grid grid-cols-1 gap-6 lg:grid-cols-2 transition-opacity duration-150",
-          loading ? "opacity-60" : "opacity-100",
-        ].join(" ")}
-      >
-        {/* Monthly Trend */}
-        <Card className="flex flex-col gap-4">
-          <div className="flex flex-col gap-0.5">
-            <h2 className="text-xl text-[var(--color-text)]">Monthly Trend</h2>
-            <p className="text-sm text-[var(--color-text-muted)]">
-              Approved spend by bill month (INR)
-            </p>
+      {/* Middle Row: Asymmetric 8 / 4 Money-in-Motion Grid */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+        {/* Spend Over Time (8 cols) */}
+        <Card className="lg:col-span-8 p-5 sm:p-6 flex flex-col gap-4 min-w-0">
+          <div className="flex items-baseline justify-between gap-2">
+            <div>
+              <h2 className="font-serif text-xl text-[var(--color-primary)]">
+                Spend Over Time
+              </h2>
+              <p className="text-xs text-[var(--color-text-muted)]">
+                {metrics.useDailyTrend
+                  ? "Daily approved outflow"
+                  : "Monthly approved outflow"}
+              </p>
+            </div>
           </div>
 
-          {trendData.length === 0 ? (
-            <div className="flex min-h-[240px] flex-col items-center justify-center rounded-[var(--radius-md)] border border-dashed border-[var(--color-border-strong)] bg-[var(--color-surface-muted)] p-6 text-center">
+          {trendData.length === 0 || metrics.totalSpendPaise === 0 ? (
+            <div className="h-[240px] flex flex-col items-center justify-center rounded-[var(--radius-md)] border border-dashed border-[var(--color-border-strong)] bg-[var(--color-surface-muted)]/40 text-center px-4">
               <p className="text-sm font-medium text-[var(--color-text)]">
-                No approved expenses in this range
+                No approved spend in this range
               </p>
-              <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-                Try switching to Last 3 months or All time.
+              <p className="text-xs text-[var(--color-text-muted)] mt-1">
+                Switch to 3M or approve pending bills to see the trend.
               </p>
             </div>
           ) : (
@@ -379,54 +493,49 @@ export function SpendCharts({
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart
                     data={trendData}
-                    margin={{ top: 10, right: 12, left: 0, bottom: 4 }}
+                    margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
                   >
                     <defs>
-                      <linearGradient
-                        id="granfordTealFill"
-                        x1="0"
-                        y1="0"
-                        x2="0"
-                        y2="1"
-                      >
+                      <linearGradient id="spendFlowFill" x1="0" y1="0" x2="0" y2="1">
                         <stop
                           offset="5%"
                           stopColor={CHART_COLORS.trendStroke}
-                          stopOpacity={0.2}
+                          stopOpacity={0.22}
                         />
                         <stop
                           offset="95%"
                           stopColor={CHART_COLORS.trendStroke}
-                          stopOpacity={0.02}
+                          stopOpacity={0.01}
                         />
                       </linearGradient>
                     </defs>
                     <CartesianGrid
                       strokeDasharray="3 3"
-                      stroke={CHART_COLORS.grid}
                       vertical={false}
+                      stroke={CHART_COLORS.grid}
                     />
                     <XAxis
                       dataKey="label"
-                      tick={{ fontSize: 12, fill: CHART_COLORS.axisText }}
-                      axisLine={{ stroke: CHART_COLORS.grid }}
+                      tick={{ fill: CHART_COLORS.axisText, fontSize: 11 }}
                       tickLine={false}
+                      axisLine={{ stroke: CHART_COLORS.grid }}
+                      minTickGap={24}
                     />
                     <YAxis
-                      width={60}
                       tickFormatter={(v: number) => formatCompactInr(v)}
-                      tick={{ fontSize: 12, fill: CHART_COLORS.axisText }}
-                      axisLine={false}
+                      tick={{ fill: CHART_COLORS.axisText, fontSize: 11 }}
                       tickLine={false}
+                      axisLine={false}
+                      width={58}
                     />
                     <Tooltip
-                      formatter={(value) => [
+                      formatter={(value: unknown) => [
                         formatInr(Math.round(Number(value ?? 0) * 100)),
                         "Approved Spend",
                       ]}
                       contentStyle={{
                         backgroundColor: "var(--color-surface)",
-                        border: "1px solid var(--color-border-strong)",
+                        border: "1px solid var(--color-border)",
                         borderRadius: "10px",
                         fontSize: "13px",
                       }}
@@ -435,8 +544,9 @@ export function SpendCharts({
                       type="monotone"
                       dataKey="rupees"
                       stroke={CHART_COLORS.trendStroke}
-                      strokeWidth={2.5}
-                      fill="url(#granfordTealFill)"
+                      strokeWidth={2.25}
+                      fillOpacity={1}
+                      fill="url(#spendFlowFill)"
                       activeDot={{ r: 5, fill: CHART_COLORS.trendStroke }}
                     />
                   </AreaChart>
@@ -444,20 +554,20 @@ export function SpendCharts({
               </div>
 
               <table className="sr-only">
-                <caption>Monthly approved spend summary</caption>
+                <caption>Spend over time summary</caption>
                 <thead>
                   <tr>
-                    <th scope="col">Month</th>
-                    <th scope="col">Approved Bills</th>
-                    <th scope="col">Total Spend</th>
+                    <th>Period</th>
+                    <th>Approved spend</th>
+                    <th>Bills</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {metrics.monthlyTrend.map((point) => (
-                    <tr key={point.month}>
-                      <td>{point.label}</td>
-                      <td>{point.count}</td>
-                      <td>{formatInr(point.totalPaise)}</td>
+                  {trendData.map((row) => (
+                    <tr key={row.key}>
+                      <td>{row.label}</td>
+                      <td>{formatInr(row.totalPaise)}</td>
+                      <td>{row.count}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -466,117 +576,222 @@ export function SpendCharts({
           )}
         </Card>
 
-        {/* Category Breakdown */}
-        <Card className="flex flex-col gap-4">
-          <div className="flex flex-col gap-0.5">
-            <h2 className="text-xl text-[var(--color-text)]">
-              Spend by Category
+        {/* Category Mix Donut (4 cols) */}
+        <Card className="lg:col-span-4 p-5 sm:p-6 flex flex-col gap-4 min-w-0">
+          <div>
+            <h2 className="font-serif text-xl text-[var(--color-primary)]">
+              Category Mix
             </h2>
-            <p className="text-sm text-[var(--color-text-muted)]">
-              Breakdown across approved bills
+            <p className="text-xs text-[var(--color-text-muted)]">
+              Top 5 categories + Other
             </p>
           </div>
 
           {categoryData.length === 0 ? (
-            <div className="flex min-h-[240px] flex-col items-center justify-center rounded-[var(--radius-md)] border border-dashed border-[var(--color-border-strong)] bg-[var(--color-surface-muted)] p-6 text-center">
-              <p className="text-sm font-medium text-[var(--color-text)]">
-                No category data yet
-              </p>
-              <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-                Approved bills will appear grouped by category here.
-              </p>
+            <div className="h-[240px] flex items-center justify-center rounded-[var(--radius-md)] border border-dashed border-[var(--color-border-strong)] bg-[var(--color-surface-muted)]/40 text-sm text-[var(--color-text-muted)]">
+              No category data yet
             </div>
           ) : (
-            <>
-              <div
-                className="w-full min-w-0"
-                style={{ height: `${categoryChartHeight}px` }}
-              >
+            <div className="flex flex-col gap-4">
+              <div className="relative h-[180px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={categoryData}
-                    layout="vertical"
-                    margin={{ top: 4, right: 16, left: 4, bottom: 4 }}
-                  >
-                    <CartesianGrid
-                      strokeDasharray="3 3"
-                      stroke={CHART_COLORS.grid}
-                      horizontal={false}
-                    />
-                    <XAxis
-                      type="number"
-                      tickFormatter={(v: number) => formatCompactInr(v)}
-                      tick={{ fontSize: 12, fill: CHART_COLORS.axisText }}
-                      axisLine={{ stroke: CHART_COLORS.grid }}
-                      tickLine={false}
-                    />
-                    <YAxis
-                      type="category"
-                      dataKey="category"
-                      width={110}
-                      tick={{ fontSize: 12, fill: CHART_COLORS.axisText }}
-                      axisLine={false}
-                      tickLine={false}
-                    />
+                  <PieChart>
+                    <Pie
+                      data={categoryData}
+                      dataKey="rupees"
+                      nameKey="category"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={56}
+                      outerRadius={78}
+                      paddingAngle={2}
+                      strokeWidth={0}
+                    >
+                      {categoryData.map((entry) => (
+                        <Cell key={entry.category} fill={entry.fill} />
+                      ))}
+                    </Pie>
                     <Tooltip
-                      formatter={(value) => [
+                      formatter={(value: unknown) => [
                         formatInr(Math.round(Number(value ?? 0) * 100)),
-                        "Total Spend",
+                        "Spend",
                       ]}
                       contentStyle={{
                         backgroundColor: "var(--color-surface)",
-                        border: "1px solid var(--color-border-strong)",
+                        border: "1px solid var(--color-border)",
                         borderRadius: "10px",
                         fontSize: "13px",
                       }}
                     />
-                    <Bar dataKey="rupees" radius={[0, 6, 6, 0]} maxBarSize={28}>
-                      {categoryData.map((entry) => (
-                        <Cell key={entry.category} fill={entry.fill} />
-                      ))}
-                    </Bar>
-                  </BarChart>
+                  </PieChart>
                 </ResponsiveContainer>
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                  <span className="text-[11px] uppercase tracking-wide text-[var(--color-text-muted)]">
+                    Total
+                  </span>
+                  <span className="text-sm font-semibold text-[var(--color-primary)] tabular-nums">
+                    {formatCompactInr(metrics.totalSpendPaise / 100)}
+                  </span>
+                </div>
               </div>
 
-              {/* Accessible visible text breakdown alongside chart */}
               <ul
                 aria-label="Category spend breakdown"
-                className="flex flex-col divide-y divide-[var(--color-border)] border-t border-[var(--color-border)] pt-1"
+                className="flex flex-col gap-2.5"
               >
                 {categoryData.map((item) => (
-                  <li
-                    key={item.category}
-                    className="flex items-center justify-between gap-3 py-2.5 text-sm"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: item.fill }}
-                        aria-hidden="true"
-                      />
-                      <span className="font-medium text-[var(--color-text)] truncate">
-                        {item.category}
+                  <li key={item.category} className="flex flex-col gap-1">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="inline-flex items-center gap-2 min-w-0">
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: item.fill }}
+                          aria-hidden="true"
+                        />
+                        <span className="truncate font-medium text-[var(--color-text)]">
+                          {item.category}
+                        </span>
                       </span>
-                      <span className="text-xs text-[var(--color-text-muted)] shrink-0">
-                        ({item.count} {item.count === 1 ? "bill" : "bills"})
+                      <span className="shrink-0 text-[var(--color-text-muted)] tabular-nums">
+                        {formatInr(item.totalPaise)} · {item.percentage}%
                       </span>
                     </div>
-                    <div className="flex items-center gap-3 shrink-0 tabular-nums">
-                      <span className="text-xs text-[var(--color-text-muted)]">
-                        {item.percentage.toFixed(1)}%
-                      </span>
-                      <span className="font-medium text-[var(--color-text)]">
-                        {formatInr(item.totalPaise)}
-                      </span>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--color-surface-muted)]">
+                      <div
+                        className="h-full rounded-full"
+                        style={{
+                          width: `${Math.max(item.percentage, 2)}%`,
+                          backgroundColor: item.fill,
+                        }}
+                      />
                     </div>
                   </li>
                 ))}
               </ul>
-            </>
+            </div>
           )}
         </Card>
-      </div>
+      </section>
+
+      {/* Bottom Row: Top Vendors (6 cols) & Recent Approved Spend (6 cols) */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+        {/* Top Vendors */}
+        <Card className="lg:col-span-6 p-5 sm:p-6 flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="font-serif text-xl text-[var(--color-primary)]">
+                Top Vendors
+              </h2>
+              <p className="text-xs text-[var(--color-text-muted)]">
+                Where most of the money goes
+              </p>
+            </div>
+            <Storefront
+              size={20}
+              className="text-[var(--color-accent)]"
+              aria-hidden="true"
+            />
+          </div>
+
+          {metrics.topVendors.length === 0 ? (
+            <p className="py-6 text-sm text-center text-[var(--color-text-muted)]">
+              No approved vendor spend in this range.
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {metrics.topVendors.map((vendor, index) => {
+                const barWidth =
+                  maxVendorPaise > 0
+                    ? Math.round((vendor.totalPaise / maxVendorPaise) * 100)
+                    : 0;
+                return (
+                  <li key={vendor.vendor} className="flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between gap-3 text-sm">
+                      <span className="inline-flex items-center gap-2 min-w-0">
+                        <span className="text-xs font-semibold text-[var(--color-text-muted)] w-4 tabular-nums">
+                          {index + 1}
+                        </span>
+                        <span className="truncate font-medium text-[var(--color-text)]">
+                          {vendor.vendor}
+                        </span>
+                        <span className="hidden sm:inline text-xs text-[var(--color-text-muted)]">
+                          ({vendor.count})
+                        </span>
+                      </span>
+                      <span className="shrink-0 font-semibold text-[var(--color-primary)] tabular-nums">
+                        {formatInr(vendor.totalPaise)}
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--color-surface-muted)]">
+                      <div
+                        className="h-full rounded-full bg-[var(--color-accent)]"
+                        style={{ width: `${Math.max(barWidth, 4)}%` }}
+                      />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Card>
+
+        {/* Recent Approved Spend */}
+        <Card className="lg:col-span-6 p-5 sm:p-6 flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="font-serif text-xl text-[var(--color-primary)]">
+                Recent Approved
+              </h2>
+              <p className="text-xs text-[var(--color-text-muted)]">
+                Latest verified expenses
+              </p>
+            </div>
+            <Link
+              href="/ledger"
+              className="inline-flex items-center gap-1 min-h-[44px] text-xs font-medium text-[var(--color-teal)] hover:underline whitespace-nowrap"
+            >
+              View full ledger
+              <ArrowRight size={14} aria-hidden="true" />
+            </Link>
+          </div>
+
+          {metrics.recentApproved.length === 0 ? (
+            <p className="py-6 text-sm text-center text-[var(--color-text-muted)]">
+              No approved bills in this range yet.
+            </p>
+          ) : (
+            <ul className="divide-y divide-[var(--color-border)] -my-1">
+              {metrics.recentApproved.map((item) => (
+                <li key={item.id}>
+                  <Link
+                    href={`/bills/${item.id}`}
+                    className="flex items-center justify-between gap-3 py-3 min-h-[52px] hover:bg-[var(--color-surface-muted)]/60 -mx-2 px-2 rounded-[var(--radius-md)] transition-colors"
+                  >
+                    <div className="flex flex-col min-w-0">
+                      <span className="truncate text-sm font-medium text-[var(--color-text)]">
+                        {item.vendorName || "Unspecified / Cash"}
+                      </span>
+                      <span className="text-xs text-[var(--color-text-muted)]">
+                        {item.category} · {formatShortDate(item.billDate)}
+                      </span>
+                    </div>
+                    <span className="shrink-0 text-sm font-semibold text-[var(--color-primary)] tabular-nums">
+                      {formatInr(item.amountPaise)}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </section>
+
+      <ExportModal
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        defaultFrom={from}
+        defaultTo={to}
+      />
     </div>
   );
 }
