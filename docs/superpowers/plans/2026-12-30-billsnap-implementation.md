@@ -71,10 +71,10 @@
 **Interfaces:**
 - Produces: Semantic CSS token specification (`--color-primary`, `--color-primary-foreground`, `--color-secondary`, `--color-accent`, `--color-bg`, `--color-surface`, `--color-border`, `--color-text`, `--color-text-muted`, `--color-success`, `--color-warning`, `--color-danger`, `--font-heading`, `--font-body`, `--radius-*`, `--space-*`) consumed by Phase 1 `src/app/globals.css`.
 
-- [ ] **Step 1: Capture Granford Hospitality brand tokens**
+- [x] **Step 1: Capture Granford Hospitality brand tokens**
   Open `https://granfordhospitality.com/` (via browser subagent once Chrome remote debugging is enabled, or user-provided screenshots/CSS) and record exact hex colors (background, surfaces, header/footer, primary CTA, accent, headings, body text, borders), font families, button/card border radius, shadow style, and logo mark.
 
-- [ ] **Step 2: Run `ui-ux-pro-max` design-system & targeted searches**
+- [x] **Step 2: Run `ui-ux-pro-max` design-system & targeted searches**
   Run in your local shell (outside restricted sandbox if needed):
   ```bash
   python3 ~/.agents/skills/ui-ux-pro-max/scripts/search.py "hospitality expense finance dashboard mobile pwa" --design-system --persist -p "BillSnap" --output-dir "/Users/patnalarahul/Downloads/BillSnap"
@@ -83,13 +83,13 @@
   python3 ~/.agents/skills/ui-ux-pro-max/scripts/search.py "accessibility label touch safe-areas" --domain web
   ```
 
-- [ ] **Step 3: Merge Granford tokens into `design-system/billsnap/MASTER.md`**
+- [x] **Step 3: Merge Granford tokens into `design-system/billsnap/MASTER.md`**
   Replace generated palette/fonts with the exact Granford Hospitality tokens while keeping `ui-ux-pro-max` spacing, WCAG `>= 4.5:1` contrast pairings, status color semantics, and accessibility rules. Ensure status colors (`PENDING`, `APPROVED`, `SENT_BACK`, `REJECTED`, `DELETED`) are never color-only (always paired with text + Phosphor icon).
 
-- [ ] **Step 4: Create page overrides for `dashboard.md`, `submit.md`, and `review.md`**
+- [x] **Step 4: Create page overrides for `dashboard.md`, `submit.md`, and `review.md`**
   Document mobile-first form density, sticky bottom CTA bar (respecting safe-area insets), and side-by-side bill preview + editable fields on desktop review.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   ```bash
   git add design-system/
   git commit -m "chore: add Granford Hospitality design system and ui-ux-pro-max rules"
@@ -116,19 +116,19 @@
   - `formatInr(amountPaise: number): string` (e.g. `formatInr(12450050) === "₹1,24,500.50"`)
   - Reusable UI primitives styled strictly from `MASTER.md` tokens.
 
-- [ ] **Step 1: Initialize Next.js (App Router, TypeScript, Tailwind CSS), install dependencies**
+- [x] **Step 1: Initialize Next.js (App Router, TypeScript, Tailwind CSS), install dependencies**
   Install: `drizzle-orm`, `postgres`, `drizzle-kit`, `next-auth@beta`, `@auth/drizzle-adapter`, `bcryptjs`, `@types/bcryptjs`, `zod`, `@phosphor-icons/react`, `@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner`, `@google/genai`, `exceljs`, `archiver`, `@types/archiver`, `recharts`, and dev deps `vitest`, `@vitejs/plugin-react`, `tsx`.
 
-- [ ] **Step 2: Write failing tests in `tests/lib/money.test.ts`**
+- [x] **Step 2: Write failing tests in `tests/lib/money.test.ts`**
   Assert: `toPaise("123.45") === 12345`, `toPaise("1,200") === 120000`, `toPaise("0")` throws when `requirePositive`, `toPaise("-50")` throws, `toPaise("abc")` throws, `formatInr(12450050) === "₹1,24,500.50"`.
 
-- [ ] **Step 3: Run tests to verify failure**
+- [x] **Step 3: Run tests to verify failure**
   Run: `npx vitest run tests/lib/money.test.ts` -> Expected: FAIL (module not found).
 
-- [ ] **Step 4: Implement `src/lib/money.ts`, `src/app/globals.css` (Granford tokens from `MASTER.md`), and `src/components/ui/*`**
+- [x] **Step 4: Implement `src/lib/money.ts`, `src/app/globals.css` (Granford tokens from `MASTER.md`), and `src/components/ui/*`**
   Use `Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' })`. Load Granford fonts via `next/font/google` in `layout.tsx`.
 
-- [ ] **Step 5: Run tests to verify pass & commit**
+- [x] **Step 5: Run tests to verify pass & commit**
   Run: `npx vitest run tests/lib/money.test.ts` -> Expected: PASS.
   ```bash
   git add .
@@ -147,20 +147,20 @@
 **Interfaces:**
 - Produces: Drizzle tables `users`, `categories`, `expenses`, `expenseAuditLogs` and enums `userRoleEnum` (`DIRECTOR`, `MANAGER`, `ASSISTANT`), `expenseStatusEnum` (`PENDING`, `APPROVED`, `SENT_BACK`, `REJECTED`, `DELETED`), `aiStatusEnum` (`SUCCESS`, `FAILED`, `SKIPPED`), `auditActionEnum` (`SUBMITTED`, `RESUBMITTED`, `EDITED`, `APPROVED`, `SENT_BACK`, `REJECTED`, `DELETED`).
 
-- [ ] **Step 1: Define Drizzle schema in `src/db/schema.ts`**
+- [x] **Step 1: Define Drizzle schema in `src/db/schema.ts`**
   Include exact columns from Spec §10:
   - `users`: `id`, `name`, `email` (unique lowercase), `role`, `passwordHash`, `setupTokenHash`, `setupTokenExpiresAt`, `googleId`, `isActive`, `createdAt`, `updatedAt`.
   - `categories`: `id`, `name`, `normalizedKey` (unique lowercase trimmed), `isDefault`, `createdAt`.
   - `expenses`: `id`, `submittedById`, `reviewedById`, `deletedById`, `status`, `hasBill`, `noBillReason`, `billDate`, `vendorName`, `amountPaise` (bigint mode number), `category`, `notes`, `aiStatus`, `aiBillDate`, `aiVendorName`, `aiAmountPaise`, `aiSuggestedCategories` (jsonb `string[]`), `aiError`, `fileKey`, `fileName`, `fileMimeType`, `fileSizeBytes`, `decisionReason`, `submittedAt`, `reviewedAt`, `deletedAt`, `createdAt`, `updatedAt`.
   - `expenseAuditLogs`: `id`, `expenseId`, `actorId`, `action`, `changes` (jsonb), `reason`, `createdAt`.
 
-- [ ] **Step 2: Write idempotent `src/db/seed.ts`**
+- [x] **Step 2: Write idempotent `src/db/seed.ts`**
   Seed the 8 default categories (`Food`, `Travel`, `Transport`, `Rent`, `Entertainment`, `Vehicle maintenance`, `EMI`, `Other`) and initial `MANAGER` account from `SEED_MANAGER_EMAIL` / `SEED_MANAGER_NAME` / `SEED_MANAGER_PASSWORD` env vars.
 
-- [ ] **Step 3: Document env vars in `.env.example`**
+- [x] **Step 3: Document env vars in `.env.example`**
   Include `DATABASE_URL`, `AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `SEED_MANAGER_*`.
 
-- [ ] **Step 4: Type-check & commit**
+- [x] **Step 4: Type-check & commit**
   Run: `npx tsc --noEmit` -> Expected: exit 0.
   ```bash
   git add src/db drizzle.config.ts .env.example
@@ -183,18 +183,18 @@
   - `requireRole(roles: UserRole[]): Promise<SessionUser>` (throws/returns 401/403)
   - `canInviteRole(role: UserRole, hasActiveManager: boolean): boolean` (blocks second active `MANAGER`)
 
-- [ ] **Step 1: Write failing tests in `tests/lib/auth-helpers.test.ts`**
+- [x] **Step 1: Write failing tests in `tests/lib/auth-helpers.test.ts`**
   Test: valid token matches hash before expiry; expired token fails; wrong token fails; `canInviteRole('MANAGER', true) === false`; `canInviteRole('MANAGER', false) === true`; `canInviteRole('ASSISTANT', true) === true`.
 
-- [ ] **Step 2: Run test to verify failure**
+- [x] **Step 2: Run test to verify failure**
   Run: `npx vitest run tests/lib/auth-helpers.test.ts` -> Expected: FAIL.
 
-- [ ] **Step 3: Implement `auth-helpers.ts`, `auth.ts` (Auth.js v5 with Google + Credentials), and routes**
+- [x] **Step 3: Implement `auth-helpers.ts`, `auth.ts` (Auth.js v5 with Google + Credentials), and routes**
   - Google `signIn` callback: reject if email not in `users` or `isActive === false`; otherwise link `googleId` if empty.
   - Credentials `authorize`: verify lowercase email, `isActive`, non-null `passwordHash`, and `bcrypt.compare`.
   - `/api/auth/setup` POST: validate `{ token, password }` (min 8 chars), atomically set `passwordHash` and clear `setupTokenHash` / `setupTokenExpiresAt`.
 
-- [ ] **Step 4: Run test to verify pass & commit**
+- [x] **Step 4: Run test to verify pass & commit**
   Run: `npx vitest run tests/lib/auth-helpers.test.ts` -> Expected: PASS.
   ```bash
   git add src/lib/auth* src/app/api/auth tests/lib/auth-helpers.test.ts
@@ -214,16 +214,16 @@
 **Interfaces:**
 - Consumes: `requireRole(['MANAGER'])`, `generateSetupToken`, `canInviteRole`, Granford UI primitives.
 
-- [ ] **Step 1: Build `/api/users` endpoints (Manager-only)**
+- [x] **Step 1: Build `/api/users` endpoints (Manager-only)**
   - `GET`: list users (never return `passwordHash` or `setupTokenHash`).
   - `POST`: invite user `{ name, email, role }`, enforce single active `MANAGER`, return one-time `/setup?token=...` URL.
   - `PATCH /api/users/[id]`: toggle `isActive` (block self-deactivation).
   - `POST /api/users/[id]/reset-token`: issue new setup/reset token and return copyable link.
 
-- [ ] **Step 2: Build Granford-themed `/login`, `/setup`, and `/users` pages**
+- [x] **Step 2: Build Granford-themed `/login`, `/setup`, and `/users` pages**
   Follow `MASTER.md` tokens, `ui-ux-pro-max` auth UX (allow password paste, show/hide password toggle, inline error messages with focus management, copy-link button on `/users`).
 
-- [ ] **Step 3: Type-check, build check & commit**
+- [x] **Step 3: Type-check, build check & commit**
   Run: `npx tsc --noEmit && npm run build` -> Expected: pass.
   ```bash
   git add src/app/login src/app/setup src/app/users src/app/api/users
@@ -250,16 +250,16 @@
   - `validateBillFile(meta: { name: string; mimeType: string; sizeBytes: number }): { ok: true } | { ok: false; error: string }`
   - Zod schemas: `directorSubmitSchema`, `staffSubmitSchema`, `approveSchema`, `reasonSchema`.
 
-- [ ] **Step 1: Write failing tests in `tests/lib/upload-validation.test.ts`**
+- [x] **Step 1: Write failing tests in `tests/lib/upload-validation.test.ts`**
   Cover: valid JPG/PNG/WebP/HEIC/PDF pass; `.doc` and `.docx` rejected; spoofed MIME (`application/octet-stream` named `bill.jpg`) rejected; `16 MB` file rejected; `₹0` and `-100` rejected by `approveSchema` and no-bill schemas; `vendorName` optional in `approveSchema`.
 
-- [ ] **Step 2: Run tests to verify failure**
+- [x] **Step 2: Run tests to verify failure**
   Run: `npx vitest run tests/lib/upload-validation.test.ts` -> Expected: FAIL.
 
-- [ ] **Step 3: Implement `upload-validation.ts` and `expense-schemas.ts`**
+- [x] **Step 3: Implement `upload-validation.ts` and `expense-schemas.ts`**
   Enforce extension + MIME consistency and `toPaise` validation.
 
-- [ ] **Step 4: Run tests to verify pass & commit**
+- [x] **Step 4: Run tests to verify pass & commit**
   Run: `npx vitest run tests/lib/upload-validation.test.ts` -> Expected: PASS.
   ```bash
   git add src/lib/upload-validation.ts src/lib/expense-schemas.ts tests/lib/upload-validation.test.ts
@@ -284,16 +284,16 @@
     - `DIRECTOR`: own bills (`submittedById === user.id`) OR any `APPROVED` bill.
     - `ASSISTANT`: own bills OR `PENDING` Director bill OR Director bill they reviewed (`reviewedById === user.id`). Never `DELETED` bills.
 
-- [ ] **Step 1: Write failing tests in `tests/lib/expense-access.test.ts`**
+- [x] **Step 1: Write failing tests in `tests/lib/expense-access.test.ts`**
   Pin Review Focus #1: Assistant viewing another assistant's bill -> `false`; Assistant viewing `DELETED` bill -> `false`; Assistant viewing Director's `PENDING` bill -> `true`; Assistant viewing Director's `APPROVED` bill they reviewed -> `true`; Assistant viewing Director's `APPROVED` bill reviewed by Manager -> `false`; Director viewing Manager's `APPROVED` bill -> `true`; Director viewing Assistant's `PENDING` bill -> `false`.
 
-- [ ] **Step 2: Run tests to verify failure**
+- [x] **Step 2: Run tests to verify failure**
   Run: `npx vitest run tests/lib/expense-access.test.ts` -> Expected: FAIL.
 
-- [ ] **Step 3: Implement `r2.ts`, `expense-access.ts`, `/api/expenses/upload`, and `/api/expenses/[id]/file`**
+- [x] **Step 3: Implement `r2.ts`, `expense-access.ts`, `/api/expenses/upload`, and `/api/expenses/[id]/file`**
   Validate file with `validateBillFile` before calling R2 `PutObject`. On `/api/expenses/[id]/file`, check `canViewExpense` and return `403` if denied; otherwise redirect or return short-lived presigned URL.
 
-- [ ] **Step 4: Run tests to verify pass & commit**
+- [x] **Step 4: Run tests to verify pass & commit**
   Run: `npx vitest run tests/lib/expense-access.test.ts` -> Expected: PASS.
   ```bash
   git add src/lib/r2.ts src/lib/expense-access.ts src/app/api/expenses tests/lib/expense-access.test.ts
@@ -312,21 +312,21 @@
 **Interfaces:**
 - Consumes: `/api/expenses/upload`, `directorSubmitSchema`, `staffSubmitSchema`, `formatInr`.
 
-- [ ] **Step 1: Build `POST /api/expenses` & `GET /api/expenses` (own bills)**
+- [x] **Step 1: Build `POST /api/expenses` & `GET /api/expenses` (own bills)**
   - `DIRECTOR` -> saves `PENDING` (stores hidden AI-extracted fields if bill uploaded).
   - `ASSISTANT` -> saves `PENDING`.
   - `MANAGER` -> validates `billDate`, `amountPaise > 0`, `category`, auto-promotes new category, saves `APPROVED` directly.
   - Writes `SUBMITTED` row to `expense_audit_logs`.
 
-- [ ] **Step 2: Build `/submit` with role-specific forms**
+- [x] **Step 2: Build `/submit` with role-specific forms**
   - **Director (with bill):** Upload/camera -> category chips + custom input + notes box ONLY (never renders `billDate`, `vendorName`, or `amountPaise`).
   - **Director (no bill):** Amount (INR), category, notes (explaining why no bill).
   - **Assistant & Manager:** All fields (`billDate`, `vendorName`, `amount`, `category`, `notes`, plus required `noBillReason` when no bill).
 
-- [ ] **Step 3: Build `/bills` ("My Bills" status list)**
+- [x] **Step 3: Build `/bills` ("My Bills" status list)**
   Mobile-first cards using Granford tokens and status badges with Phosphor icon + label (`Pending`, `Approved`, `Sent back`, `Rejected`).
 
-- [ ] **Step 4: Type-check & commit**
+- [x] **Step 4: Type-check & commit**
   Run: `npx tsc --noEmit` -> Expected: exit 0.
   ```bash
   git add src/app/submit src/app/bills src/components/expenses src/app/api/expenses/route.ts
@@ -351,19 +351,19 @@
   - `extractBillDetails(input: { buffer: Buffer; mimeType: string; categories: string[] }): Promise<BillExtractionResult>`
   - `BillExtractionResult = { aiStatus: 'SUCCESS'; billDate: string | null; vendorName: string | null; amountPaise: number | null; suggestedCategories: string[] } | { aiStatus: 'FAILED'; error: string }`
 
-- [ ] **Step 1: Write failing tests in `tests/lib/gemini.test.ts`**
+- [x] **Step 1: Write failing tests in `tests/lib/gemini.test.ts`**
   Mock `@google/genai` client:
   - Valid JSON response parses `totalAmountInr: 450.5` -> `amountPaise: 45050`, filters/keeps `suggestedCategories`.
   - Malformed JSON or API timeout returns `{ aiStatus: 'FAILED', error: ... }` instead of throwing.
   - Active shared categories are passed in the prompt text.
 
-- [ ] **Step 2: Run tests to verify failure**
+- [x] **Step 2: Run tests to verify failure**
   Run: `npx vitest run tests/lib/gemini.test.ts` -> Expected: FAIL.
 
-- [ ] **Step 3: Implement `src/lib/gemini.ts` & `POST /api/expenses/extract`**
+- [x] **Step 3: Implement `src/lib/gemini.ts` & `POST /api/expenses/extract`**
   Use `process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'`, structured JSON output schema, minimal/disabled thinking budget, and `categories` fetched from DB.
 
-- [ ] **Step 4: Run tests to verify pass & commit**
+- [x] **Step 4: Run tests to verify pass & commit**
   Run: `npx vitest run tests/lib/gemini.test.ts` -> Expected: PASS.
   ```bash
   git add src/lib/gemini.ts src/app/api/expenses/extract tests/lib/gemini.test.ts
@@ -376,13 +376,13 @@
 - Modify: `src/components/expenses/director-submit-form.tsx`
 - Modify: `src/components/expenses/staff-submit-form.tsx`
 
-- [ ] **Step 1: Wire file upload -> `/api/expenses/extract`**
+- [x] **Step 1: Wire file upload -> `/api/expenses/extract`**
   Store returned AI fields in hidden state on Director form (passed through on submit); pre-fill editable inputs on Assistant/Manager form.
 
-- [ ] **Step 2: Handle Director fallback state**
+- [x] **Step 2: Handle Director fallback state**
   When `aiStatus === 'FAILED'`, display `"Couldn't read this bill automatically — our team will fill in the details."`, show the shared category list + notes box, and keep **Submit** enabled.
 
-- [ ] **Step 3: Type-check & commit**
+- [x] **Step 3: Type-check & commit**
   Run: `npx tsc --noEmit` -> Expected: exit 0.
   ```bash
   git add src/components/expenses
@@ -410,7 +410,7 @@
   - `resubmitExpense(tx, params)` (`SENT_BACK -> PENDING`, preserves previous `fileKey` in `changes` if replaced).
   - `softDeleteExpense(tx, params)` (`MANAGER` only, `APPROVED -> DELETED`, requires reason).
 
-- [ ] **Step 1: Write failing tests in `tests/lib/expenses.test.ts`**
+- [x] **Step 1: Write failing tests in `tests/lib/expenses.test.ts`**
   Pin Review Focus #2 & #4:
   - Two simultaneous `reviewExpense` calls on one `PENDING` bill: first succeeds, second returns `{ ok: false, code: 'CONFLICT', message: 'Already handled by ...' }`.
   - Approving with `"  food  "` does not duplicate `"Food"` in `categories`; approving with `"Office supplies"` inserts it once.
@@ -418,12 +418,12 @@
   - `APPROVED` cannot be edited via `reviewExpense`.
   - `resubmitExpense` replacing a file logs `{ fileKey: { before: oldKey, after: newKey } }` in `expense_audit_logs`.
 
-- [ ] **Step 2: Run tests to verify failure**
+- [x] **Step 2: Run tests to verify failure**
   Run: `npx vitest run tests/lib/expenses.test.ts` -> Expected: FAIL.
 
-- [ ] **Step 3: Implement `src/lib/expenses.ts`**
+- [x] **Step 3: Implement `src/lib/expenses.ts`**
 
-- [ ] **Step 4: Run tests to verify pass & commit**
+- [x] **Step 4: Run tests to verify pass & commit**
   Run: `npx vitest run tests/lib/expenses.test.ts` -> Expected: PASS.
   ```bash
   git add src/lib/expenses.ts tests/lib/expenses.test.ts
@@ -441,21 +441,21 @@
 - Create: `src/app/bills/[id]/page.tsx`
 - Create: `src/components/expenses/review-panel.tsx`
 
-- [ ] **Step 1: Implement the 4 API endpoints**
+- [x] **Step 1: Implement the 4 API endpoints**
   Enforce `canViewExpense`, role rules (Assistants can only review Director's bills; only Manager can soft-delete `APPROVED` bills).
 
-- [ ] **Step 2: Build `/review` queue**
+- [x] **Step 2: Build `/review` queue**
   - Manager sees all `PENDING` bills (Director + Assistant).
   - Assistant sees `PENDING` Director bills + read-only section of Director bills they already reviewed.
 
-- [ ] **Step 3: Build `/bills/[id]` detail screen**
+- [x] **Step 3: Build `/bills/[id]` detail screen**
   - Shows private bill preview (image or PDF iframe via `/api/expenses/[id]/file`), audit timeline (for Manager / authorized reviewer), and role-appropriate actions:
     - Reviewer on `PENDING`: edit fields + **Approve**, **Send back** (reason required), **Reject permanently** (reason required).
     - Director on `SENT_BACK`: sees send-back reason, category, notes, and file re-upload only (re-runs Gemini if new file uploaded).
     - Assistant/Manager on `SENT_BACK`: sees all fields + file re-upload.
     - Manager on `APPROVED`: read-only fields + **Delete record** (reason required).
 
-- [ ] **Step 4: Type-check & commit**
+- [x] **Step 4: Type-check & commit**
   Run: `npx tsc --noEmit` -> Expected: exit 0.
   ```bash
   git add src/app/api/expenses/[id] src/app/review src/app/bills/[id] src/components/expenses/review-panel.tsx
@@ -468,15 +468,15 @@
 - Create: `src/app/ledger/page.tsx`
 - Create: `src/app/api/ledger/route.ts`
 
-- [ ] **Step 1: Build `GET /api/ledger`**
+- [x] **Step 1: Build `GET /api/ledger`**
   - `ASSISTANT` -> `403`.
   - `DIRECTOR` -> returns `APPROVED` company bills only (read-only).
   - `MANAGER` -> returns all statuses (`PENDING`, `APPROVED`, `SENT_BACK`, `REJECTED`, `DELETED`) with filter chips, date range, category filter, and search.
 
-- [ ] **Step 2: Build `/ledger` responsive table/card list**
+- [x] **Step 2: Build `/ledger` responsive table/card list**
   Desktop table + mobile stacked cards using Granford tokens. Clicking a row navigates to `/bills/[id]`.
 
-- [ ] **Step 3: Type-check & commit**
+- [x] **Step 3: Type-check & commit**
   Run: `npx tsc --noEmit` -> Expected: exit 0.
   ```bash
   git add src/app/ledger src/app/api/ledger
@@ -498,16 +498,16 @@
 - Create: `src/components/dashboard/spend-charts.tsx`
 - Test: `tests/lib/dashboard.test.ts`
 
-- [ ] **Step 1: Write failing tests in `tests/lib/dashboard.test.ts`**
+- [x] **Step 1: Write failing tests in `tests/lib/dashboard.test.ts`**
   Verify: counts only `APPROVED` (excludes `PENDING`, `SENT_BACK`, `REJECTED`, `DELETED`) for totals/trends/category breakdown; filters by `billDate`; `pendingCount` counts **all** company `PENDING` bills (both Director and Assistant) for both Director and Manager.
 
-- [ ] **Step 2: Run tests to verify failure**
+- [x] **Step 2: Run tests to verify failure**
   Run: `npx vitest run tests/lib/dashboard.test.ts` -> Expected: FAIL.
 
-- [ ] **Step 3: Implement `src/lib/dashboard.ts`, `GET /api/dashboard` (403 for Assistant), and `/dashboard`**
+- [x] **Step 3: Implement `src/lib/dashboard.ts`, `GET /api/dashboard` (403 for Assistant), and `/dashboard`**
   Show KPI cards (Total Spend in INR, Approved Bills, Pending Company Bills), Recharts monthly trend bar/area chart, and spend-by-category horizontal bar breakdown — all styled with Granford tokens.
 
-- [ ] **Step 4: Run tests to verify pass & commit**
+- [x] **Step 4: Run tests to verify pass & commit**
   Run: `npx vitest run tests/lib/dashboard.test.ts` -> Expected: PASS.
   ```bash
   git add src/lib/dashboard.ts src/app/api/dashboard src/app/dashboard src/components/dashboard tests/lib/dashboard.test.ts
@@ -522,16 +522,16 @@
 - Create: `src/app/exports/page.tsx`
 - Test: `tests/lib/exports.test.ts`
 
-- [ ] **Step 1: Write failing tests in `tests/lib/exports.test.ts`**
+- [x] **Step 1: Write failing tests in `tests/lib/exports.test.ts`**
   Verify CSV escaping (commas/quotes/newlines in notes & vendor), INR formatted amounts, `billFileName` column populated when bill exists, and `.xlsx` buffer generation containing expected headers.
 
-- [ ] **Step 2: Run tests to verify failure**
+- [x] **Step 2: Run tests to verify failure**
   Run: `npx vitest run tests/lib/exports.test.ts` -> Expected: FAIL.
 
-- [ ] **Step 3: Implement `src/lib/exports.ts`, `GET /api/exports` (403 for Assistant), and `/exports`**
+- [x] **Step 3: Implement `src/lib/exports.ts`, `GET /api/exports` (403 for Assistant), and `/exports`**
   Month picker or custom `from`–`to` range (filtered by `billDate`, `APPROVED` only), format toggle (`.xlsx` / `.csv`), and **"Include bill files (.zip)"** checkbox bundling the spreadsheet + `bills/` folder fetched from R2.
 
-- [ ] **Step 4: Run tests to verify pass & commit**
+- [x] **Step 4: Run tests to verify pass & commit**
   Run: `npx vitest run tests/lib/exports.test.ts` -> Expected: PASS.
   ```bash
   git add src/lib/exports.ts src/app/api/exports src/app/exports tests/lib/exports.test.ts
@@ -545,15 +545,15 @@
 - Create: `src/app/api/health/route.ts`
 - Create: `public/icons/icon-192.png`, `public/icons/icon-512.png`, `public/sw.js` (or minimal Next.js PWA service worker)
 
-- [ ] **Step 1: Add PWA manifest (`display: "standalone"`, Granford theme_color & background_color), Granford-branded app icons, and `/api/health` endpoint for Railway**
+- [x] **Step 1: Add PWA manifest (`display: "standalone"`, Granford theme_color & background_color), Granford-branded app icons, and `/api/health` endpoint for Railway**
 
-- [ ] **Step 2: Run full test suite, type-check, and production build**
+- [x] **Step 2: Run full test suite, type-check, and production build**
   Run: `npx vitest run && npx tsc --noEmit && npm run build` -> Expected: all pass with 0 errors.
 
-- [ ] **Step 3: Walk through `ui-ux-pro-max` Pre-Delivery Checklist**
+- [x] **Step 3: Walk through `ui-ux-pro-max` Pre-Delivery Checklist**
   Check: 375px mobile + desktop layouts, touch targets ≥ 44px, `>= 4.5:1` contrast, no emojis as icons, consistent Phosphor strokes, safe-area insets, visible focus rings, `prefers-reduced-motion`.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
   ```bash
   git add .
   git commit -m "feat: add PWA manifest, Railway health check, and final UI polish"
