@@ -4,8 +4,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import { categories } from "@/db/schema";
 import { NavShell } from "@/components/ui/nav-shell";
-import { DirectorSubmitForm } from "@/components/expenses/director-submit-form";
-import { StaffSubmitForm } from "@/components/expenses/staff-submit-form";
+import { SubmitContainer } from "@/components/expenses/submit-container";
 
 export const dynamic = "force-dynamic";
 
@@ -40,14 +39,7 @@ export default async function SubmitPage() {
           </p>
         </header>
 
-        {session.user.role === "DIRECTOR" ? (
-          <DirectorSubmitForm categories={categoryNames} />
-        ) : (
-          <StaffSubmitForm
-            role={session.user.role}
-            categories={categoryNames}
-          />
-        )}
+        <SubmitContainer role={session.user.role} categories={categoryNames} />
       </div>
     </NavShell>
   );
