@@ -52,7 +52,7 @@ const CHART_COLORS = {
   ],
 } as const;
 
-type DatePreset = "this-month" | "last-3-months" | "custom";
+type DatePreset = "this-month" | "last-3-months" | "all" | "custom";
 
 function formatCompactInr(rupees: number): string {
   if (rupees >= 10000000) return `₹${(rupees / 10000000).toFixed(1)}Cr`;
@@ -156,9 +156,15 @@ export function SpendCharts({
     []
   );
 
-  function handlePreset(nextPreset: "this-month" | "last-3-months") {
+  function handlePreset(nextPreset: "this-month" | "last-3-months" | "all") {
     setCustomOpen(false);
     setPreset(nextPreset);
+    if (nextPreset === "all") {
+      setFrom("");
+      setTo("");
+      void fetchMetrics(null, null);
+      return;
+    }
     const bounds = getMonthBounds(nextPreset === "this-month" ? 0 : -2);
     setFrom(bounds.from);
     setTo(bounds.to);
@@ -246,6 +252,19 @@ export function SpendCharts({
               ].join(" ")}
             >
               3M
+            </button>
+            <button
+              type="button"
+              onClick={() => handlePreset("all")}
+              aria-pressed={preset === "all"}
+              className={[
+                "min-h-[38px] rounded-[var(--radius-full)] px-3.5 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap",
+                preset === "all"
+                  ? "bg-[var(--color-primary)] text-[var(--color-on-primary)]"
+                  : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]",
+              ].join(" ")}
+            >
+              All
             </button>
 
             <div className="relative" ref={customPopoverRef}>
