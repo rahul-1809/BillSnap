@@ -193,7 +193,6 @@ export async function extractBillDetails(
         config: {
           responseMimeType: "application/json",
           responseSchema: RESPONSE_SCHEMA,
-          thinkingConfig: { thinkingBudget: 0 },
         },
       }),
       timeoutMs
