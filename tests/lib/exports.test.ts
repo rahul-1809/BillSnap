@@ -4,6 +4,7 @@ import {
   buildExportRows,
   generateCsv,
   generateXlsxBuffer,
+  generateZipBuffer,
   type ExportSourceExpense,
 } from "@/lib/exports";
 
@@ -128,5 +129,25 @@ describe("exports helpers", () => {
     expect(sheet!.getRow(2).getCell(4).value).toBe(1245.5);
     expect(sheet!.getRow(2).getCell(11).value).toBe(rows[0].billFileName);
     expect(sheet!.getRow(4).getCell(11).value).toBe("");
+  });
+
+  it("includes MISSING_FILES.txt in ZIP archive when missingFiles is non-empty", async () => {
+    const withMissing = await generateZipBuffer({
+      dataFileName: "expenses.csv",
+      dataBuffer: Buffer.from("a,b\n1,2", "utf8"),
+      billFiles: [{ name: "present.jpg", buffer: Buffer.from("img") }],
+      missingFiles: ["lost-bill.pdf"],
+    });
+    expect(withMissing.includes(Buffer.from("MISSING_FILES.txt"))).toBe(true);
+    expect(withMissing.includes(Buffer.from("bills/present.jpg"))).toBe(true);
+
+    const withoutMissing = await generateZipBuffer({
+      dataFileName: "expenses.csv",
+      dataBuffer: Buffer.from("a,b\n1,2", "utf8"),
+      billFiles: [{ name: "present.jpg", buffer: Buffer.from("img") }],
+    });
+    expect(withoutMissing.includes(Buffer.from("MISSING_FILES.txt"))).toBe(
+      false
+    );
   });
 });

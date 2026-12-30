@@ -105,6 +105,7 @@ export async function GET(request: NextRequest) {
 
     if (includeFiles) {
       const billFiles: ZipBillFile[] = [];
+      const missingFiles: string[] = [];
       for (const row of exportRows) {
         if (row.billFileName && row.fileKey) {
           try {
@@ -115,6 +116,7 @@ export async function GET(request: NextRequest) {
               `Failed to fetch bill file from R2 for export (${row.billFileName}):`,
               fetchErr
             );
+            missingFiles.push(row.billFileName);
           }
         }
       }
@@ -123,16 +125,22 @@ export async function GET(request: NextRequest) {
         dataFileName,
         dataBuffer,
         billFiles,
+        missingFiles,
       });
       const zipName = `billsnap-expenses-${slug}.zip`;
 
+      const headers: Record<string, string> = {
+        "Content-Type": "application/zip",
+        "Content-Disposition": `attachment; filename="${zipName}"`,
+        "Cache-Control": "no-store",
+      };
+      if (missingFiles.length > 0) {
+        headers["X-BillSnap-Missing-Files"] = String(missingFiles.length);
+      }
+
       return new NextResponse(new Uint8Array(zipBuffer), {
         status: 200,
-        headers: {
-          "Content-Type": "application/zip",
-          "Content-Disposition": `attachment; filename="${zipName}"`,
-          "Cache-Control": "no-store",
-        },
+        headers,
       });
     }
 

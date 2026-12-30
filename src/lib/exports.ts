@@ -254,12 +254,14 @@ export interface GenerateZipInput {
   dataFileName: string;
   dataBuffer: Buffer;
   billFiles: ZipBillFile[];
+  missingFiles?: string[];
 }
 
 export async function generateZipBuffer({
   dataFileName,
   dataBuffer,
   billFiles,
+  missingFiles = [],
 }: GenerateZipInput): Promise<Buffer> {
   return new Promise<Buffer>((resolve, reject) => {
     const archive = archiver("zip", { zlib: { level: 6 } });
@@ -280,6 +282,18 @@ export async function generateZipBuffer({
     for (const file of billFiles) {
       const safeName = file.name.split(/[/\\]/).pop() || "bill";
       archive.append(file.buffer, { name: `bills/${safeName}` });
+    }
+
+    if (missingFiles.length > 0) {
+      const manifest = [
+        "The following bill files could not be retrieved from storage during export:",
+        "",
+        ...missingFiles.map((name) => `- ${name}`),
+        "",
+      ].join("\n");
+      archive.append(Buffer.from(manifest, "utf8"), {
+        name: "MISSING_FILES.txt",
+      });
     }
 
     void archive.finalize();

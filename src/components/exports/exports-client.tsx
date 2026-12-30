@@ -43,6 +43,7 @@ export function ExportsClient() {
   const [includeFiles, setIncludeFiles] = React.useState(false);
   const [downloading, setDownloading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [warningMsg, setWarningMsg] = React.useState<string | null>(null);
   const [successMsg, setSuccessMsg] = React.useState<string | null>(null);
 
   function handleMonthChange(value: string) {
@@ -58,6 +59,7 @@ export function ExportsClient() {
   async function handleDownload(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setWarningMsg(null);
     setSuccessMsg(null);
 
     if (from && to && from > to) {
@@ -90,6 +92,10 @@ export function ExportsClient() {
       }
 
       const blob = await res.blob();
+      const missingCountRaw = res.headers.get("X-BillSnap-Missing-Files");
+      const missingCount = missingCountRaw
+        ? Number.parseInt(missingCountRaw, 10)
+        : 0;
       const disposition = res.headers.get("Content-Disposition") ?? "";
       const match = /filename="([^"]+)"/.exec(disposition);
       const fallbackExt = includeFiles ? "zip" : format;
@@ -103,6 +109,12 @@ export function ExportsClient() {
       anchor.click();
       anchor.remove();
       URL.revokeObjectURL(objectUrl);
+
+      if (Number.isFinite(missingCount) && missingCount > 0) {
+        setWarningMsg(
+          `${missingCount} bill ${missingCount === 1 ? "file" : "files"} could not be retrieved from storage. See MISSING_FILES.txt inside the downloaded ZIP.`
+        );
+      }
 
       setSuccessMsg(`Downloaded ${filename}`);
     } catch {
@@ -307,6 +319,16 @@ export function ExportsClient() {
           >
             <WarningCircle size={18} aria-hidden="true" />
             <span>{error}</span>
+          </div>
+        ) : null}
+
+        {warningMsg ? (
+          <div
+            role="status"
+            className="flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--color-warning)] bg-[var(--color-warning-bg)] px-4 py-3 text-sm font-medium text-[var(--color-warning)]"
+          >
+            <WarningCircle size={18} className="shrink-0" aria-hidden="true" />
+            <span>{warningMsg}</span>
           </div>
         ) : null}
 
