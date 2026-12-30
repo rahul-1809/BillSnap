@@ -70,3 +70,21 @@ export async function getSignedBillUrl(
 
   return getSignedUrl(client, command, { expiresIn: expiresInSeconds });
 }
+
+export async function getBillObjectBuffer(key: string): Promise<Buffer> {
+  const { client, bucketName } = getR2Client();
+
+  const response = await client.send(
+    new GetObjectCommand({
+      Bucket: bucketName,
+      Key: key,
+    })
+  );
+
+  if (!response.Body) {
+    throw new Error("Bill file body is empty");
+  }
+
+  const bytes = await response.Body.transformToByteArray();
+  return Buffer.from(bytes);
+}
