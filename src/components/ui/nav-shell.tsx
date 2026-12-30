@@ -14,6 +14,8 @@ import {
   DownloadSimple,
   UsersThree,
   SignOut,
+  DotsThree,
+  X,
 } from "@phosphor-icons/react";
 import type { UserRole } from "@/db/schema";
 
@@ -80,10 +82,31 @@ export interface NavShellProps {
 
 export function NavShell({ user, children }: NavShellProps) {
   const pathname = usePathname();
+  const [moreOpen, setMoreOpen] = React.useState(false);
+
   const visibleItems = NAV_ITEMS.filter((item) =>
     item.roles.includes(user.role)
   );
-  const mobileItems = visibleItems.slice(0, 5);
+  const hasMore = visibleItems.length > 5;
+  const mobilePrimaryItems = hasMore ? visibleItems.slice(0, 4) : visibleItems;
+  const mobileMoreItems = hasMore ? visibleItems.slice(4) : [];
+  const isMoreActive = mobileMoreItems.some(
+    (item) => pathname === item.href || pathname.startsWith(`${item.href}/`)
+  );
+  const mobileColumnCount = hasMore
+    ? mobilePrimaryItems.length + 1
+    : mobilePrimaryItems.length;
+
+  React.useEffect(() => {
+    if (!moreOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setMoreOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [moreOpen]);
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--color-background)] text-[var(--color-text)]">
@@ -183,10 +206,10 @@ export function NavShell({ user, children }: NavShellProps) {
         <div
           className="grid h-16"
           style={{
-            gridTemplateColumns: `repeat(${mobileItems.length}, minmax(0, 1fr))`,
+            gridTemplateColumns: `repeat(${mobileColumnCount}, minmax(0, 1fr))`,
           }}
         >
-          {mobileItems.map((item) => {
+          {mobilePrimaryItems.map((item) => {
             const Icon = item.icon;
             const isActive =
               pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -210,8 +233,107 @@ export function NavShell({ user, children }: NavShellProps) {
               </Link>
             );
           })}
+          {hasMore ? (
+            <button
+              type="button"
+              onClick={() => setMoreOpen(true)}
+              aria-expanded={moreOpen}
+              aria-controls="mobile-more-menu"
+              aria-label="More navigation options"
+              className={[
+                "flex flex-col items-center justify-center gap-0.5 min-h-[48px] text-[11px] font-medium transition-colors cursor-pointer",
+                moreOpen || isMoreActive
+                  ? "text-[var(--color-primary)]"
+                  : "text-[var(--color-text-muted)]",
+              ].join(" ")}
+            >
+              <DotsThree
+                size={24}
+                weight={moreOpen || isMoreActive ? "bold" : "regular"}
+                aria-hidden="true"
+              />
+              <span className="truncate max-w-full px-1">More</span>
+            </button>
+          ) : null}
         </div>
       </nav>
+
+      {/* Mobile slide-up More sheet */}
+      {hasMore && moreOpen ? (
+        <div
+          className="md:hidden fixed inset-0 z-40 flex flex-col justify-end"
+          role="dialog"
+          aria-modal="true"
+          aria-label="More navigation options"
+          id="mobile-more-menu"
+        >
+          <button
+            type="button"
+            aria-label="Close navigation menu"
+            onClick={() => setMoreOpen(false)}
+            className="absolute inset-0 bg-[var(--color-primary)]/40 cursor-pointer"
+          />
+          <div className="relative z-10 rounded-t-[var(--radius-lg)] border-t border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-subtle)] safe-bottom">
+            <div className="flex items-center justify-between pb-3 mb-2 border-b border-[var(--color-border)]">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-[var(--color-text)] truncate">
+                  {user.name}
+                </p>
+                <p className="text-xs text-[var(--color-text-muted)] capitalize">
+                  {user.role.toLowerCase()}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMoreOpen(false)}
+                aria-label="Close menu"
+                className="inline-flex h-[48px] w-[48px] items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-text)] cursor-pointer"
+              >
+                <X size={20} weight="regular" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="flex flex-col gap-1">
+              {mobileMoreItems.map((item) => {
+                const Icon = item.icon;
+                const isActive =
+                  pathname === item.href ||
+                  pathname.startsWith(`${item.href}/`);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMoreOpen(false)}
+                    className={[
+                      "flex items-center gap-3 min-h-[48px] rounded-[var(--radius-md)] px-3 text-base font-medium transition-colors",
+                      isActive
+                        ? "bg-[var(--color-surface-muted)] text-[var(--color-primary)]"
+                        : "text-[var(--color-text)] hover:bg-[var(--color-surface-muted)]",
+                    ].join(" ")}
+                  >
+                    <Icon
+                      size={20}
+                      weight={isActive ? "fill" : "regular"}
+                      aria-hidden="true"
+                    />
+                    {item.label}
+                  </Link>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  signOut({ callbackUrl: "/login" });
+                }}
+                className="flex items-center gap-3 min-h-[48px] rounded-[var(--radius-md)] px-3 text-base font-medium text-[var(--color-danger)] hover:bg-[var(--color-danger-bg)] transition-colors text-left cursor-pointer mt-1"
+              >
+                <SignOut size={20} weight="regular" aria-hidden="true" />
+                Sign out
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

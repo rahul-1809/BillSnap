@@ -118,11 +118,62 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.role = user.role;
         token.name = user.name;
         token.email = user.email;
+        token.isActive = true;
+        return token;
       }
+
+      if (token.id && typeof token.id === "string") {
+        try {
+          const [dbUser] = await db
+            .select({
+              id: users.id,
+              name: users.name,
+              email: users.email,
+              role: users.role,
+              isActive: users.isActive,
+            })
+            .from(users)
+            .where(eq(users.id, token.id))
+            .limit(1);
+
+          if (!dbUser || !dbUser.isActive) {
+            return {
+              ...token,
+              id: undefined,
+              role: undefined,
+              isActive: false,
+            };
+          }
+
+          token.name = dbUser.name;
+          token.email = dbUser.email;
+          token.role = dbUser.role;
+          token.isActive = true;
+        } catch {
+          return {
+            ...token,
+            id: undefined,
+            role: undefined,
+            isActive: false,
+          };
+        }
+      }
+
       return token;
     },
     async session({ session, token }) {
-      if (session.user && token.id && token.role) {
+      if (
+        !token.id ||
+        !token.role ||
+        token.isActive === false
+      ) {
+        return {
+          ...session,
+          user: undefined as unknown as typeof session.user,
+        };
+      }
+
+      if (session.user) {
         session.user.id = token.id;
         session.user.role = token.role;
         if (typeof token.name === "string") {

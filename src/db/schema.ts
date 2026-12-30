@@ -12,6 +12,7 @@ import {
   index,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 export const userRoleEnum = pgEnum("user_role", [
   "DIRECTOR",
@@ -72,6 +73,9 @@ export const users = pgTable(
   (table) => [
     uniqueIndex("users_email_idx").on(table.email),
     index("users_role_active_idx").on(table.role, table.isActive),
+    uniqueIndex("users_single_active_manager_idx")
+      .on(table.role)
+      .where(sql`${table.role} = 'MANAGER' AND ${table.isActive} = true`),
   ]
 );
 

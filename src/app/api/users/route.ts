@@ -18,6 +18,12 @@ const inviteUserSchema = z.object({
   role: z.enum(["DIRECTOR", "MANAGER", "ASSISTANT"]),
 });
 
+function isUniqueViolation(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const record = err as { code?: unknown; cause?: { code?: unknown } };
+  return record.code === "23505" || record.cause?.code === "23505";
+}
+
 function buildSetupUrl(request: Request, rawToken: string): string {
   const configuredOrigin = process.env.AUTH_URL?.replace(/\/$/, "");
   const requestOrigin = new URL(request.url).origin;
@@ -132,27 +138,44 @@ export async function POST(request: Request) {
 
   const token = generateSetupToken();
 
-  const [created] = await db
-    .insert(users)
-    .values({
-      name,
-      email,
-      role,
-      passwordHash: null,
-      setupTokenHash: token.hash,
-      setupTokenExpiresAt: token.expiresAt,
-      isActive: true,
-    })
-    .returning({
-      id: users.id,
-      name: users.name,
-      email: users.email,
-      role: users.role,
-      isActive: users.isActive,
-      setupTokenExpiresAt: users.setupTokenExpiresAt,
-      createdAt: users.createdAt,
-      updatedAt: users.updatedAt,
-    });
+  let created;
+  try {
+    const [row] = await db
+      .insert(users)
+      .values({
+        name,
+        email,
+        role,
+        passwordHash: null,
+        setupTokenHash: token.hash,
+        setupTokenExpiresAt: token.expiresAt,
+        isActive: true,
+      })
+      .returning({
+        id: users.id,
+        name: users.name,
+        email: users.email,
+        role: users.role,
+        isActive: users.isActive,
+        setupTokenExpiresAt: users.setupTokenExpiresAt,
+        createdAt: users.createdAt,
+        updatedAt: users.updatedAt,
+      });
+    created = row;
+  } catch (err) {
+    if (isUniqueViolation(err)) {
+      return NextResponse.json(
+        {
+          error:
+            role === "MANAGER"
+              ? "A user with this email already exists, or an active Financial Manager already exists."
+              : "A user with this email already exists.",
+        },
+        { status: 409 }
+      );
+    }
+    throw err;
+  }
 
   const setupUrl = buildSetupUrl(request, token.raw);
 

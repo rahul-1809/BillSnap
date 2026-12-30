@@ -11,6 +11,12 @@ const updateUserSchema = z.object({
   isActive: z.boolean(),
 });
 
+function isUniqueViolation(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const record = err as { code?: unknown; cause?: { code?: unknown } };
+  return record.code === "23505" || record.cause?.code === "23505";
+}
+
 export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }
@@ -94,23 +100,35 @@ export async function PATCH(
     }
   }
 
-  const [updated] = await db
-    .update(users)
-    .set({
-      isActive,
-      updatedAt: new Date(),
-    })
-    .where(eq(users.id, id))
-    .returning({
-      id: users.id,
-      name: users.name,
-      email: users.email,
-      role: users.role,
-      isActive: users.isActive,
-      setupTokenExpiresAt: users.setupTokenExpiresAt,
-      createdAt: users.createdAt,
-      updatedAt: users.updatedAt,
-    });
+  let updated;
+  try {
+    const [row] = await db
+      .update(users)
+      .set({
+        isActive,
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, id))
+      .returning({
+        id: users.id,
+        name: users.name,
+        email: users.email,
+        role: users.role,
+        isActive: users.isActive,
+        setupTokenExpiresAt: users.setupTokenExpiresAt,
+        createdAt: users.createdAt,
+        updatedAt: users.updatedAt,
+      });
+    updated = row;
+  } catch (err) {
+    if (isUniqueViolation(err)) {
+      return NextResponse.json(
+        { error: "Only one active Financial Manager is allowed." },
+        { status: 409 }
+      );
+    }
+    throw err;
+  }
 
   return NextResponse.json({ user: updated });
 }

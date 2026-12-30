@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { users } from "@/db/schema";
@@ -36,6 +36,28 @@ export async function POST(
     return NextResponse.json({ error: "Invalid user ID" }, { status: 400 });
   }
 
+  const [target] = await db
+    .select({
+      id: users.id,
+      name: users.name,
+      email: users.email,
+      isActive: users.isActive,
+    })
+    .from(users)
+    .where(eq(users.id, id))
+    .limit(1);
+
+  if (!target) {
+    return NextResponse.json({ error: "User not found" }, { status: 404 });
+  }
+
+  if (!target.isActive) {
+    return NextResponse.json(
+      { error: "Reactivate this user before issuing a reset link." },
+      { status: 400 }
+    );
+  }
+
   const token = generateSetupToken();
 
   const [updated] = await db
@@ -45,7 +67,7 @@ export async function POST(
       setupTokenExpiresAt: token.expiresAt,
       updatedAt: new Date(),
     })
-    .where(eq(users.id, id))
+    .where(and(eq(users.id, id), eq(users.isActive, true)))
     .returning({
       id: users.id,
       name: users.name,
@@ -54,10 +76,6 @@ export async function POST(
     });
 
   if (!updated) {
-    return NextResponse.json({ error: "User not found" }, { status: 404 });
-  }
-
-  if (!updated.isActive) {
     return NextResponse.json(
       { error: "Reactivate this user before issuing a reset link." },
       { status: 400 }

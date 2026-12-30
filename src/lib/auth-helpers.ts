@@ -89,20 +89,40 @@ export function canInviteRole(
  */
 export async function requireRole(roles: UserRole[]): Promise<SessionUser> {
   const { auth } = await import("@/lib/auth");
+  const { db } = await import("@/db");
+  const { users } = await import("@/db/schema");
+  const { eq } = await import("drizzle-orm");
+
   const session = await auth();
 
   if (!session?.user?.id || !session.user.role) {
     throw new AuthError(401, "Authentication required");
   }
 
-  if (!roles.includes(session.user.role)) {
+  const [dbUser] = await db
+    .select({
+      id: users.id,
+      name: users.name,
+      email: users.email,
+      role: users.role,
+      isActive: users.isActive,
+    })
+    .from(users)
+    .where(eq(users.id, session.user.id))
+    .limit(1);
+
+  if (!dbUser || !dbUser.isActive) {
+    throw new AuthError(401, "Your account is no longer active");
+  }
+
+  if (!roles.includes(dbUser.role)) {
     throw new AuthError(403, "You do not have permission to perform this action");
   }
 
   return {
-    id: session.user.id,
-    name: session.user.name,
-    email: session.user.email,
-    role: session.user.role,
+    id: dbUser.id,
+    name: dbUser.name,
+    email: dbUser.email,
+    role: dbUser.role,
   };
 }

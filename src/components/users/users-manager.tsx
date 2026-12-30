@@ -73,6 +73,8 @@ export function UsersManager({
   const [users, setUsers] = React.useState<UserRow[]>(initialUsers);
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
+  const [nameError, setNameError] = React.useState<string | undefined>();
+  const [emailError, setEmailError] = React.useState<string | undefined>();
   const [role, setRole] = React.useState<UserRole>("ASSISTANT");
   const [submitting, setSubmitting] = React.useState(false);
   const [busyUserId, setBusyUserId] = React.useState<string | null>(null);
@@ -106,15 +108,22 @@ export function UsersManager({
   async function handleInvite(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
+    setNameError(undefined);
+    setEmailError(undefined);
     setGeneratedLink(null);
     setCopied(false);
 
+    let hasFieldError = false;
     if (name.trim().length < 2) {
-      setError("Please enter the user's full name.");
-      return;
+      setNameError("Full name must be at least 2 characters.");
+      hasFieldError = true;
     }
     if (!email.trim().includes("@")) {
-      setError("Please enter a valid email address.");
+      setEmailError("Enter a valid email address.");
+      hasFieldError = true;
+    }
+    if (hasFieldError) {
+      setError("Please fix the highlighted fields before creating the invite.");
       return;
     }
 
@@ -320,7 +329,11 @@ export function UsersManager({
               autoComplete="name"
               required
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (nameError) setNameError(undefined);
+              }}
+              error={nameError}
               placeholder="Asha Nair"
             />
 
@@ -331,7 +344,11 @@ export function UsersManager({
               autoComplete="email"
               required
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (emailError) setEmailError(undefined);
+              }}
+              error={emailError}
               placeholder="asha@granfordhospitality.com"
             />
 
