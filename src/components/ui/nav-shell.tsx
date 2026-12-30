@@ -120,15 +120,14 @@ export function NavShell({ user, children }: NavShellProps) {
               aria-label="BillSnap Home"
             >
               <Image
-                src="/brand/granford-logo.svg"
-                alt="Granford Hospitality"
-                width={120}
-                height={34}
-                className="h-8 w-auto object-contain"
+                src="/brand/billsnap-logo.jpg"
+                alt="BillSnap logo"
+                width={36}
+                height={36}
+                className="h-9 w-9 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] object-cover"
                 priority
               />
-              <span className="hidden sm:inline-block h-5 w-px bg-[var(--color-border-strong)]" />
-              <span className="font-serif text-lg tracking-tight text-[var(--color-primary)]">
+              <span className="font-serif text-xl tracking-tight text-[var(--color-primary)]">
                 BillSnap
               </span>
             </Link>

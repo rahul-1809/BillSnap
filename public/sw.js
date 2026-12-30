@@ -1,11 +1,11 @@
 // BillSnap lightweight service worker.
 // Security rule: NEVER cache private /api/* responses or authenticated HTML pages.
 
-const CACHE_NAME = "billsnap-static-v1";
+const CACHE_NAME = "billsnap-static-v2";
 const STATIC_ASSETS = [
   "/icons/icon-192.png",
   "/icons/icon-512.png",
-  "/brand/granford-logo.svg",
+  "/brand/billsnap-logo.jpg",
 ];
 
 self.addEventListener("install", (event) => {

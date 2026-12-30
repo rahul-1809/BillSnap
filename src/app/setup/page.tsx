@@ -11,11 +11,11 @@ export default function SetupPage() {
       <div className="w-full max-w-md flex flex-col gap-6">
         <div className="flex flex-col items-center text-center gap-3">
           <Image
-            src="/brand/granford-logo.svg"
-            alt="Granford Hospitality"
-            width={168}
-            height={48}
-            className="h-11 w-auto object-contain"
+            src="/brand/billsnap-logo.jpg"
+            alt="BillSnap"
+            width={72}
+            height={72}
+            className="h-[72px] w-[72px] rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] object-cover"
             priority
           />
           <div className="flex flex-col gap-1">
