@@ -15,6 +15,27 @@ function getTodayIsoDate(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+const EXPENSE_RESPONSE_COLUMNS = {
+  id: expenses.id,
+  status: expenses.status,
+  hasBill: expenses.hasBill,
+  noBillReason: expenses.noBillReason,
+  billDate: expenses.billDate,
+  vendorName: expenses.vendorName,
+  amountPaise: expenses.amountPaise,
+  category: expenses.category,
+  notes: expenses.notes,
+  fileName: expenses.fileName,
+  decisionReason: expenses.decisionReason,
+  submittedAt: expenses.submittedAt,
+  reviewedAt: expenses.reviewedAt,
+  createdAt: expenses.createdAt,
+};
+
+function isOwnedFileKey(userId: string, fileKey: string): boolean {
+  return fileKey.startsWith(`bills/${userId}/`);
+}
+
 export async function GET() {
   let user;
   try {
@@ -27,22 +48,7 @@ export async function GET() {
   }
 
   const rows = await db
-    .select({
-      id: expenses.id,
-      status: expenses.status,
-      hasBill: expenses.hasBill,
-      noBillReason: expenses.noBillReason,
-      billDate: expenses.billDate,
-      vendorName: expenses.vendorName,
-      amountPaise: expenses.amountPaise,
-      category: expenses.category,
-      notes: expenses.notes,
-      fileName: expenses.fileName,
-      decisionReason: expenses.decisionReason,
-      submittedAt: expenses.submittedAt,
-      reviewedAt: expenses.reviewedAt,
-      createdAt: expenses.createdAt,
-    })
+    .select(EXPENSE_RESPONSE_COLUMNS)
     .from(expenses)
     .where(
       and(
@@ -93,10 +99,10 @@ export async function POST(request: Request) {
     }
 
     const data = parsed.data;
-    if (data.hasBill && !data.fileKey) {
+    if (data.hasBill && !isOwnedFileKey(user.id, data.fileKey)) {
       return NextResponse.json(
-        { error: "Please upload a bill image or PDF before submitting." },
-        { status: 400 }
+        { error: "Invalid uploaded bill reference for this account." },
+        { status: 403 }
       );
     }
 
@@ -125,15 +131,27 @@ export async function POST(request: Request) {
             ? (data.aiSuggestedCategories ?? [])
             : [],
           aiError: data.hasBill ? (data.aiError ?? null) : null,
-          fileKey: data.hasBill ? (data.fileKey ?? null) : null,
-          fileName: data.hasBill ? (data.fileName ?? null) : null,
-          fileMimeType: data.hasBill ? (data.fileMimeType ?? null) : null,
-          fileSizeBytes: data.hasBill ? (data.fileSizeBytes ?? null) : null,
+          fileKey: data.hasBill ? data.fileKey : null,
+          fileName: data.hasBill ? data.fileName : null,
+          fileMimeType: data.hasBill ? data.fileMimeType : null,
+          fileSizeBytes: data.hasBill ? data.fileSizeBytes : null,
           submittedAt: now,
           createdAt: now,
           updatedAt: now,
         })
-        .returning();
+        .returning({
+          id: expenses.id,
+          status: expenses.status,
+          hasBill: expenses.hasBill,
+          noBillReason: expenses.noBillReason,
+          category: expenses.category,
+          notes: expenses.notes,
+          fileName: expenses.fileName,
+          decisionReason: expenses.decisionReason,
+          submittedAt: expenses.submittedAt,
+          reviewedAt: expenses.reviewedAt,
+          createdAt: expenses.createdAt,
+        });
 
       await tx.insert(expenseAuditLogs).values({
         expenseId: inserted.id,
@@ -150,6 +168,7 @@ export async function POST(request: Request) {
       return inserted;
     });
 
+    // Never expose billDate/vendorName/amountPaise/fileKey/ai* back to Director on bill submit
     return NextResponse.json({ expense: created }, { status: 201 });
   }
 
@@ -168,10 +187,10 @@ export async function POST(request: Request) {
   }
 
   const data = parsed.data;
-  if (data.hasBill && !data.fileKey) {
+  if (data.hasBill && !isOwnedFileKey(user.id, data.fileKey)) {
     return NextResponse.json(
-      { error: "Please upload a bill image or PDF before submitting." },
-      { status: 400 }
+      { error: "Invalid uploaded bill reference for this account." },
+      { status: 403 }
     );
   }
 
@@ -212,16 +231,16 @@ export async function POST(request: Request) {
           ? (data.aiSuggestedCategories ?? [])
           : [],
         aiError: data.hasBill ? (data.aiError ?? null) : null,
-        fileKey: data.hasBill ? (data.fileKey ?? null) : null,
-        fileName: data.hasBill ? (data.fileName ?? null) : null,
-        fileMimeType: data.hasBill ? (data.fileMimeType ?? null) : null,
-        fileSizeBytes: data.hasBill ? (data.fileSizeBytes ?? null) : null,
+        fileKey: data.hasBill ? data.fileKey : null,
+        fileName: data.hasBill ? data.fileName : null,
+        fileMimeType: data.hasBill ? data.fileMimeType : null,
+        fileSizeBytes: data.hasBill ? data.fileSizeBytes : null,
         submittedAt: now,
         reviewedAt: isManager ? now : null,
         createdAt: now,
         updatedAt: now,
       })
-      .returning();
+      .returning(EXPENSE_RESPONSE_COLUMNS);
 
     await tx.insert(expenseAuditLogs).values({
       expenseId: inserted.id,

@@ -61,7 +61,17 @@ export async function GET(
     );
   }
 
-  const url = await getSignedBillUrl(row.fileKey, 300);
+  let url: string;
+  try {
+    url = await getSignedBillUrl(row.fileKey, 300);
+  } catch (err) {
+    console.error("Failed to generate signed bill URL:", err);
+    return NextResponse.json(
+      { error: "Could not access bill file. Please try again." },
+      { status: 500 }
+    );
+  }
+
   const mode = new URL(request.url).searchParams.get("mode");
 
   if (mode === "json") {

@@ -261,7 +261,7 @@ export function DirectorSubmitForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5 pb-24 md:pb-6">
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5 pb-28 md:pb-6">
       {/* Mode toggle */}
       <div
         role="group"
@@ -543,8 +543,16 @@ export function DirectorSubmitForm({
                 setFieldErrors((prev) => ({ ...prev, category: "" }));
               }
             }}
-            error={fieldErrors.category}
           />
+          {fieldErrors.category ? (
+            <p
+              id="director-category-error"
+              role="alert"
+              className="text-sm font-medium text-[var(--color-danger)]"
+            >
+              {fieldErrors.category}
+            </p>
+          ) : null}
         </fieldset>
 
         <div className="flex flex-col gap-1.5">
@@ -598,7 +606,7 @@ export function DirectorSubmitForm({
       </Card>
 
       {/* Sticky mobile bottom submit bar */}
-      <div className="fixed inset-x-0 bottom-16 z-20 border-t border-[var(--color-border)] bg-[var(--color-surface)]/95 backdrop-blur px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] md:static md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
+      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 border-t border-[var(--color-border)] bg-[var(--color-surface)]/95 backdrop-blur px-4 pt-3 pb-3 md:static md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
         <div className="mx-auto max-w-2xl md:max-w-none flex md:justify-end">
           <Button
             type="submit"

@@ -3,17 +3,31 @@ import { ALLOWED_MIME_TYPES, MAX_FILE_SIZE_BYTES } from "@/lib/upload-validation
 
 const isoDateRegex = /^\d{4}-\d{2}-\d{2}$/;
 
+/**
+ * Matches server-generated user-scoped R2 object keys:
+ * bills/<userId-uuid>/<yyyy>/<mm>/<file-uuid>.<ext>
+ */
+export const BILL_FILE_KEY_REGEX =
+  /^bills\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/\d{4}\/(0[1-9]|1[0-2])\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp|heic|heif|pdf)$/i;
+
+export function isValidCalendarDate(val: string): boolean {
+  if (!isoDateRegex.test(val)) return false;
+  const date = new Date(`${val}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return false;
+  return date.toISOString().slice(0, 10) === val;
+}
+
 const optionalIsoDateSchema = z
   .string()
   .trim()
-  .regex(isoDateRegex, "Enter a valid date (YYYY-MM-DD)")
+  .refine(isValidCalendarDate, "Enter a valid calendar date (YYYY-MM-DD)")
   .optional()
   .nullable();
 
 const requiredIsoDateSchema = z
   .string()
   .trim()
-  .regex(isoDateRegex, "Please choose a valid bill date");
+  .refine(isValidCalendarDate, "Please choose a valid bill date");
 
 const positivePaiseSchema = z
   .number({ invalid_type_error: "Amount must be a valid number" })
@@ -42,17 +56,22 @@ const notesSchema = z
   .optional()
   .default("");
 
-const fileFieldsShape = {
-  fileKey: z.string().trim().min(1).max(300).optional().nullable(),
-  fileName: z.string().trim().min(1).max(255).optional().nullable(),
-  fileMimeType: z.enum(ALLOWED_MIME_TYPES).optional().nullable(),
+const requiredFileFieldsShape = {
+  fileKey: z
+    .string()
+    .trim()
+    .regex(BILL_FILE_KEY_REGEX, "Invalid uploaded bill file reference."),
+  fileName: z
+    .string()
+    .trim()
+    .min(1, "Uploaded file name is required.")
+    .max(255, "File name is too long."),
+  fileMimeType: z.enum(ALLOWED_MIME_TYPES),
   fileSizeBytes: z
-    .number()
+    .number({ invalid_type_error: "Uploaded file size is required." })
     .int()
-    .positive()
-    .max(MAX_FILE_SIZE_BYTES)
-    .optional()
-    .nullable(),
+    .positive("Uploaded file cannot be empty.")
+    .max(MAX_FILE_SIZE_BYTES, "File exceeds the 15 MB limit."),
 };
 
 const aiFieldsShape = {
@@ -68,7 +87,7 @@ const directorWithBillSchema = z.object({
   hasBill: z.literal(true),
   category: categorySchema,
   notes: notesSchema,
-  ...fileFieldsShape,
+  ...requiredFileFieldsShape,
   ...aiFieldsShape,
 });
 
@@ -93,7 +112,7 @@ const staffWithBillSchema = z.object({
   amountPaise: positivePaiseSchema,
   category: categorySchema,
   notes: notesSchema,
-  ...fileFieldsShape,
+  ...requiredFileFieldsShape,
   ...aiFieldsShape,
 });
 

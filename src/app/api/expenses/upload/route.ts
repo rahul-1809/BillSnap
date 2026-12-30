@@ -11,8 +11,9 @@ import { uploadBillObject } from "@/lib/r2";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
+  let user;
   try {
-    await requireRole(["DIRECTOR", "MANAGER", "ASSISTANT"]);
+    user = await requireRole(["DIRECTOR", "MANAGER", "ASSISTANT"]);
   } catch (err) {
     if (err instanceof AuthError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
@@ -60,7 +61,7 @@ export async function POST(request: Request) {
   const year = String(now.getUTCFullYear());
   const month = String(now.getUTCMonth() + 1).padStart(2, "0");
   const safeExt = getSafeExtension(file.name, mimeType);
-  const fileKey = `bills/${year}/${month}/${crypto.randomUUID()}.${safeExt}`;
+  const fileKey = `bills/${user.id}/${year}/${month}/${crypto.randomUUID()}.${safeExt}`;
 
   const arrayBuffer = await file.arrayBuffer();
   const buffer = Buffer.from(arrayBuffer);

@@ -5,11 +5,18 @@ import {
   validateBillFile,
 } from "@/lib/upload-validation";
 import {
+  BILL_FILE_KEY_REGEX,
   approveSchema,
   directorSubmitSchema,
+  isValidCalendarDate,
   reasonSchema,
   staffSubmitSchema,
 } from "@/lib/expense-schemas";
+
+const VALID_USER_UUID = "11111111-1111-4111-8111-111111111111";
+const VALID_FILE_UUID = "22222222-2222-4222-8222-222222222222";
+const VALID_FILE_KEY = `bills/${VALID_USER_UUID}/2026/12/${VALID_FILE_UUID}.jpg`;
+const VALID_PDF_KEY = `bills/${VALID_USER_UUID}/2026/12/${VALID_FILE_UUID}.pdf`;
 
 describe("validateBillFile", () => {
   it("exports allowed MIME types and 15 MB max size", () => {
@@ -104,13 +111,99 @@ describe("validateBillFile", () => {
 });
 
 describe("expense-schemas", () => {
+  describe("calendar date validation", () => {
+    it("accepts valid calendar dates including leap day 2024-02-29", () => {
+      expect(isValidCalendarDate("2026-12-30")).toBe(true);
+      expect(isValidCalendarDate("2024-02-29")).toBe(true);
+    });
+
+    it("rejects impossible calendar dates", () => {
+      expect(isValidCalendarDate("2026-02-31")).toBe(false);
+      expect(isValidCalendarDate("2026-13-01")).toBe(false);
+      expect(isValidCalendarDate("2026-02-29")).toBe(false);
+      expect(isValidCalendarDate("not-a-date")).toBe(false);
+    });
+
+    it("rejects impossible billDate in approveSchema and staffSubmitSchema", () => {
+      expect(
+        approveSchema.safeParse({
+          billDate: "2026-02-31",
+          amountPaise: 50000,
+          category: "Travel",
+        }).success
+      ).toBe(false);
+
+      expect(
+        approveSchema.safeParse({
+          billDate: "2024-02-29",
+          amountPaise: 50000,
+          category: "Travel",
+        }).success
+      ).toBe(true);
+
+      expect(
+        staffSubmitSchema.safeParse({
+          hasBill: false,
+          billDate: "2026-13-01",
+          amountPaise: 10000,
+          category: "Transport",
+          notes: "Cash auto",
+          noBillReason: "No receipt",
+        }).success
+      ).toBe(false);
+    });
+  });
+
+  describe("fileKey validation", () => {
+    it("matches user-scoped R2 key format and rejects traversal/arbitrary keys", () => {
+      expect(BILL_FILE_KEY_REGEX.test(VALID_FILE_KEY)).toBe(true);
+      expect(BILL_FILE_KEY_REGEX.test(VALID_PDF_KEY)).toBe(true);
+      expect(BILL_FILE_KEY_REGEX.test("bills/2026/12/abc.jpg")).toBe(false);
+      expect(BILL_FILE_KEY_REGEX.test("bills/../secret.pdf")).toBe(false);
+      expect(
+        BILL_FILE_KEY_REGEX.test(
+          `bills/${VALID_USER_UUID}/2026/13/${VALID_FILE_UUID}.jpg`
+        )
+      ).toBe(false);
+      expect(
+        BILL_FILE_KEY_REGEX.test(
+          `bills/${VALID_USER_UUID}/2026/12/${VALID_FILE_UUID}.exe`
+        )
+      ).toBe(false);
+    });
+
+    it("requires all 4 file metadata fields when hasBill is true", () => {
+      expect(
+        directorSubmitSchema.safeParse({
+          hasBill: true,
+          category: "Food",
+          notes: "Client lunch",
+          fileKey: VALID_FILE_KEY,
+        }).success
+      ).toBe(false);
+
+      expect(
+        staffSubmitSchema.safeParse({
+          hasBill: true,
+          billDate: "2026-12-30",
+          amountPaise: 125050,
+          category: "Food",
+          notes: "Team dinner",
+          fileKey: VALID_PDF_KEY,
+          fileName: "receipt.pdf",
+          fileMimeType: "application/pdf",
+        }).success
+      ).toBe(false);
+    });
+  });
+
   describe("directorSubmitSchema", () => {
     it("accepts a Director bill upload with only category and notes", () => {
       const parsed = directorSubmitSchema.safeParse({
         hasBill: true,
         category: "Food",
         notes: "Client lunch",
-        fileKey: "bills/2026/12/abc.jpg",
+        fileKey: VALID_FILE_KEY,
         fileName: "lunch.jpg",
         fileMimeType: "image/jpeg",
         fileSizeBytes: 12345,
@@ -158,7 +251,7 @@ describe("expense-schemas", () => {
         amountPaise: 125050,
         category: "Food",
         notes: "Team dinner",
-        fileKey: "bills/2026/12/xyz.pdf",
+        fileKey: VALID_PDF_KEY,
         fileName: "receipt.pdf",
         fileMimeType: "application/pdf",
         fileSizeBytes: 5000,
