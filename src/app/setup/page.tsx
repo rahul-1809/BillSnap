@@ -1,0 +1,43 @@
+import * as React from "react";
+import Image from "next/image";
+import { Card } from "@/components/ui/card";
+import { SetupForm } from "@/components/auth/setup-form";
+
+export const dynamic = "force-dynamic";
+
+export default function SetupPage() {
+  return (
+    <div className="min-h-screen flex flex-col items-center justify-center px-4 py-10 bg-[var(--color-background)] safe-top safe-bottom">
+      <div className="w-full max-w-md flex flex-col gap-6">
+        <div className="flex flex-col items-center text-center gap-3">
+          <Image
+            src="/brand/granford-logo.svg"
+            alt="Granford Hospitality"
+            width={168}
+            height={48}
+            className="h-11 w-auto object-contain"
+            priority
+          />
+          <div className="flex flex-col gap-1">
+            <h1 className="font-serif text-3xl tracking-tight text-[var(--color-primary)]">
+              Set your password
+            </h1>
+            <p className="text-sm text-[var(--color-text-muted)]">
+              Activate your invited BillSnap account
+            </p>
+          </div>
+        </div>
+
+        <Card elevated className="p-6 sm:p-7">
+          <React.Suspense
+            fallback={
+              <div className="h-40 animate-pulse rounded-[var(--radius-md)] bg-[var(--color-surface-muted)]" />
+            }
+          >
+            <SetupForm />
+          </React.Suspense>
+        </Card>
+      </div>
+    </div>
+  );
+}
