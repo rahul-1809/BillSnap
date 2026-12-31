@@ -36,7 +36,7 @@ export const metadata: Metadata = {
     type: "website",
     images: [
       {
-        url: "/icons/icon-512.png",
+        url: "/icons/billsnap-512.png",
         width: 512,
         height: 512,
         alt: "BillSnap",
@@ -47,15 +47,15 @@ export const metadata: Metadata = {
     card: "summary",
     title: "BillSnap",
     description: "Simple company expense capture, review, and reporting.",
-    images: ["/icons/icon-512.png"],
+    images: ["/icons/billsnap-512.png"],
   },
   icons: {
     icon: [
-      { url: "/icons/favicon-64.png", sizes: "64x64", type: "image/png" },
-      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
-      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+      { url: "/icons/billsnap-favicon-64.png", sizes: "64x64", type: "image/png" },
+      { url: "/icons/billsnap-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/billsnap-512.png", sizes: "512x512", type: "image/png" },
     ],
-    apple: "/icons/apple-touch-icon.png",
+    apple: "/icons/billsnap-apple-180.png",
   },
 };
 
