@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { AuthError, requireRole } from "@/lib/auth-helpers";
 import { resubmitExpense } from "@/lib/expenses";
+import { consumeCachedExtraction } from "@/lib/extraction-cache";
 import { isValidCalendarDate } from "@/lib/expense-schemas";
 import { ALLOWED_MIME_TYPES, MAX_FILE_SIZE_BYTES } from "@/lib/upload-validation";
 
@@ -105,6 +106,28 @@ export async function POST(
   }
 
   const data = parsed.data;
+  const cachedAi =
+    data.file &&
+    data.ai?.aiStatus !== "FAILED" &&
+    !data.ai?.aiBillDate &&
+    !data.ai?.aiVendorName &&
+    data.ai?.aiAmountPaise == null
+      ? consumeCachedExtraction(data.file.fileKey)
+      : null;
+
+  const resolvedAi = data.file
+    ? {
+        aiStatus: cachedAi ? ("SUCCESS" as const) : data.ai?.aiStatus,
+        aiBillDate: data.ai?.aiBillDate ?? cachedAi?.billDate ?? null,
+        aiVendorName: data.ai?.aiVendorName ?? cachedAi?.vendorName ?? null,
+        aiAmountPaise: data.ai?.aiAmountPaise ?? cachedAi?.amountPaise ?? null,
+        aiSuggestedCategories: data.ai?.aiSuggestedCategories?.length
+          ? data.ai.aiSuggestedCategories
+          : (cachedAi?.suggestedCategories ?? []),
+        aiError: data.ai?.aiError ?? null,
+      }
+    : (data.ai ?? null);
+
   const result = await db.transaction((tx) =>
     resubmitExpense(tx, {
       expenseId: id,
@@ -118,7 +141,7 @@ export async function POST(
         noBillReason: data.noBillReason,
       },
       file: data.file ?? null,
-      ai: data.ai ?? null,
+      ai: resolvedAi,
     })
   );
 

@@ -6,6 +6,7 @@ import { categories } from "@/db/schema";
 import { AuthError, requireRole } from "@/lib/auth-helpers";
 import { BILL_FILE_KEY_REGEX } from "@/lib/expense-schemas";
 import { extractBillDetails } from "@/lib/gemini";
+import { setCachedExtraction } from "@/lib/extraction-cache";
 import { getBillObjectBuffer } from "@/lib/r2";
 import { ALLOWED_MIME_TYPES, validateBillFile } from "@/lib/upload-validation";
 
@@ -110,6 +111,24 @@ export async function POST(request: Request) {
         aiStatus: "FAILED",
         suggestedCategories: [],
         error: sanitizedError,
+      },
+      { status: 200 }
+    );
+  }
+
+  // Keep extracted financial details server-side so Director never receives them over the network
+  setCachedExtraction(fileKey, {
+    billDate: result.billDate ?? null,
+    vendorName: result.vendorName ?? null,
+    amountPaise: result.amountPaise ?? null,
+    suggestedCategories: result.suggestedCategories ?? [],
+  });
+
+  if (user.role === "DIRECTOR") {
+    return NextResponse.json(
+      {
+        aiStatus: "SUCCESS",
+        suggestedCategories: result.suggestedCategories,
       },
       { status: 200 }
     );

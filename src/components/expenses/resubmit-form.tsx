@@ -164,7 +164,8 @@ export function ResubmitForm({
           }
           if (
             Array.isArray(extractData.suggestedCategories) &&
-            extractData.suggestedCategories.length > 0
+            extractData.suggestedCategories.length > 0 &&
+            !category.trim()
           ) {
             setCategory(extractData.suggestedCategories[0]);
           }

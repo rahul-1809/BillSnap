@@ -9,19 +9,22 @@ export const dynamic = "force-dynamic";
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const reviewRequestSchema = z.object({
-  action: z.enum(["APPROVE", "SEND_BACK", "REJECT"]),
-  fields: z
-    .object({
-      billDate: z.string().optional(),
-      vendorName: z.string().nullable().optional(),
-      amountPaise: z.number().optional(),
-      category: z.string().optional(),
-      notes: z.string().optional(),
-    })
-    .optional(),
-  reason: z.string().optional(),
-});
+const reviewRequestSchema = z
+  .object({
+    action: z.enum(["APPROVE", "SEND_BACK", "REJECT"]),
+    fields: z
+      .object({
+        billDate: z.string().optional(),
+        vendorName: z.string().nullable().optional(),
+        amountPaise: z.number().optional(),
+        category: z.string().optional(),
+        notes: z.string().optional(),
+      })
+      .strict()
+      .optional(),
+    reason: z.string().optional(),
+  })
+  .strict();
 
 function statusForError(code: string): number {
   switch (code) {

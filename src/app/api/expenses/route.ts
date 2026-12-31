@@ -8,6 +8,7 @@ import {
   normalizeCategoryKey,
   staffSubmitSchema,
 } from "@/lib/expense-schemas";
+import { consumeCachedExtraction } from "@/lib/extraction-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -74,8 +75,24 @@ export async function GET(request: Request) {
   const totalCount = Number(totalResult[0]?.total ?? 0);
   const totalPages = Math.max(1, Math.ceil(totalCount / limit));
 
+  // Never leak billDate/vendorName/amountPaise back to Director for pending/sent-back bills
+  const sanitizedRows =
+    user.role === "DIRECTOR"
+      ? rows.map((row) =>
+          row.hasBill &&
+          (row.status === "PENDING" || row.status === "SENT_BACK")
+            ? {
+                ...row,
+                billDate: null,
+                vendorName: null,
+                amountPaise: null,
+              }
+            : row
+        )
+      : rows;
+
   return NextResponse.json({
-    expenses: rows,
+    expenses: sanitizedRows,
     pagination: {
       page,
       limit,
@@ -131,6 +148,33 @@ export async function POST(request: Request) {
       );
     }
 
+    const cachedAi =
+      data.hasBill &&
+      data.aiStatus !== "FAILED" &&
+      !data.aiBillDate &&
+      !data.aiVendorName &&
+      data.aiAmountPaise == null
+        ? consumeCachedExtraction(data.fileKey)
+        : null;
+
+    const resolvedAiBillDate = data.hasBill
+      ? (data.aiBillDate ?? cachedAi?.billDate ?? null)
+      : null;
+    const resolvedAiVendorName = data.hasBill
+      ? (data.aiVendorName ?? cachedAi?.vendorName ?? null)
+      : null;
+    const resolvedAiAmountPaise = data.hasBill
+      ? (data.aiAmountPaise ?? cachedAi?.amountPaise ?? null)
+      : null;
+    const resolvedAiSuggestedCategories = data.hasBill
+      ? (data.aiSuggestedCategories?.length
+          ? data.aiSuggestedCategories
+          : cachedAi?.suggestedCategories ?? [])
+      : [];
+    const resolvedAiStatus = data.hasBill
+      ? (cachedAi ? "SUCCESS" : (data.aiStatus ?? "SKIPPED"))
+      : "SKIPPED";
+
     const created = await db.transaction(async (tx) => {
       const [inserted] = await tx
         .insert(expenses)
@@ -139,22 +183,16 @@ export async function POST(request: Request) {
           status: "PENDING",
           hasBill: data.hasBill,
           noBillReason: null,
-          billDate: data.hasBill
-            ? (data.aiBillDate ?? null)
-            : getTodayIsoDate(),
-          vendorName: data.hasBill ? (data.aiVendorName ?? null) : null,
-          amountPaise: data.hasBill
-            ? (data.aiAmountPaise ?? null)
-            : data.amountPaise,
+          billDate: data.hasBill ? resolvedAiBillDate : getTodayIsoDate(),
+          vendorName: data.hasBill ? resolvedAiVendorName : null,
+          amountPaise: data.hasBill ? resolvedAiAmountPaise : data.amountPaise,
           category: data.category,
           notes: data.notes ?? "",
-          aiStatus: data.hasBill ? (data.aiStatus ?? "SKIPPED") : "SKIPPED",
-          aiBillDate: data.hasBill ? (data.aiBillDate ?? null) : null,
-          aiVendorName: data.hasBill ? (data.aiVendorName ?? null) : null,
-          aiAmountPaise: data.hasBill ? (data.aiAmountPaise ?? null) : null,
-          aiSuggestedCategories: data.hasBill
-            ? (data.aiSuggestedCategories ?? [])
-            : [],
+          aiStatus: resolvedAiStatus,
+          aiBillDate: resolvedAiBillDate,
+          aiVendorName: resolvedAiVendorName,
+          aiAmountPaise: resolvedAiAmountPaise,
+          aiSuggestedCategories: resolvedAiSuggestedCategories,
           aiError: data.hasBill ? (data.aiError ?? null) : null,
           fileKey: data.hasBill ? data.fileKey : null,
           fileName: data.hasBill ? data.fileName : null,
