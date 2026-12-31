@@ -77,8 +77,22 @@ export interface NavShellProps {
 
 export function NavShell({ user, activeHref, children }: NavShellProps) {
   const pathname = usePathname();
-  const activePath = activeHref ?? pathname;
   const [moreOpen, setMoreOpen] = React.useState(false);
+  const [pendingHref, setPendingHref] = React.useState<string | null>(null);
+
+  // Clear optimistic pending indicator once the route finishes changing
+  React.useEffect(() => {
+    setPendingHref(null);
+  }, [pathname]);
+
+  const activePath = pendingHref ?? activeHref ?? pathname;
+  const isNavigating = pendingHref !== null && pendingHref !== pathname;
+
+  function handleNavClick(href: string) {
+    if (href !== pathname) {
+      setPendingHref(href);
+    }
+  }
 
   // Keep Server Component views (/review, /bills, /users, etc.) live without competing with navigation
   useLiveRefresh({ intervalMs: 60_000, refreshRouter: true });
@@ -144,6 +158,8 @@ export function NavShell({ user, activeHref, children }: NavShellProps) {
                   <Link
                     key={item.href}
                     href={item.href}
+                    prefetch={true}
+                    onClick={() => handleNavClick(item.href)}
                     className={[
                       "relative inline-flex items-center gap-2 min-h-[44px] px-3 py-2 text-sm font-medium rounded-[var(--radius-md)] transition-colors duration-150 whitespace-nowrap",
                       isActive
@@ -172,6 +188,8 @@ export function NavShell({ user, activeHref, children }: NavShellProps) {
           <div className="flex items-center gap-3 shrink-0">
             <Link
               href="/profile"
+              prefetch={true}
+              onClick={() => handleNavClick("/profile")}
               aria-label="Open profile"
               className={[
                 "inline-flex items-center gap-2.5 min-h-[44px] rounded-[var(--radius-full)] border px-2 py-1 pr-3 transition-colors",
@@ -192,10 +210,22 @@ export function NavShell({ user, activeHref, children }: NavShellProps) {
             </Link>
           </div>
         </div>
+        {isNavigating ? (
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-0 bottom-0 h-[2.5px] overflow-hidden bg-[var(--color-surface-muted)]"
+          >
+            <div className="nav-progress-bar h-full w-1/3 bg-gradient-to-r from-[var(--color-teal)] via-[var(--color-accent)] to-[var(--color-teal)]" />
+          </div>
+        ) : null}
       </header>
 
       {/* Main content */}
-      <main className="flex-1 mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 pb-24 md:pb-10">
+      <main
+        className={`flex-1 mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 pb-24 md:pb-10 transition-opacity duration-150 ${
+          isNavigating ? "opacity-70" : "opacity-100"
+        }`}
+      >
         {children}
       </main>
 
@@ -218,6 +248,8 @@ export function NavShell({ user, activeHref, children }: NavShellProps) {
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={true}
+                onClick={() => handleNavClick(item.href)}
                 className={[
                   "flex flex-col items-center justify-center gap-0.5 min-h-[48px] text-[11px] font-medium transition-colors",
                   isActive
@@ -303,7 +335,11 @@ export function NavShell({ user, activeHref, children }: NavShellProps) {
                   <Link
                     key={item.href}
                     href={item.href}
-                    onClick={() => setMoreOpen(false)}
+                    prefetch={true}
+                    onClick={() => {
+                      setMoreOpen(false);
+                      handleNavClick(item.href);
+                    }}
                     className={[
                       "flex items-center gap-3 min-h-[48px] rounded-[var(--radius-md)] px-3 text-base font-medium transition-colors",
                       isActive
