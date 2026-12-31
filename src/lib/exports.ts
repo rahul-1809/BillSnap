@@ -177,7 +177,7 @@ export function generateCsv(rows: ExportRow[]): string {
 
 export async function generateXlsxBuffer(rows: ExportRow[]): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = "BillSnap — Granford Hospitality";
+  workbook.creator = "BillSnap";
   workbook.created = new Date();
 
   const sheet = workbook.addWorksheet("Expenses", {

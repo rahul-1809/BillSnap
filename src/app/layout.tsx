@@ -18,21 +18,44 @@ const poppins = Poppins({
 });
 
 export const metadata: Metadata = {
-  title: "BillSnap — Granford Hospitality",
-  description:
-    "Internal expense capture, review, and reporting for Granford Hospitality.",
+  metadataBase: new URL(
+    process.env.AUTH_URL || "https://billsnap-web-production.up.railway.app"
+  ),
+  title: "BillSnap",
+  description: "Simple company expense capture, review, and reporting.",
   applicationName: "BillSnap",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
     title: "BillSnap",
   },
+  openGraph: {
+    title: "BillSnap",
+    description: "Simple company expense capture, review, and reporting.",
+    siteName: "BillSnap",
+    type: "website",
+    images: [
+      {
+        url: "/icons/icon-512.png",
+        width: 512,
+        height: 512,
+        alt: "BillSnap",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary",
+    title: "BillSnap",
+    description: "Simple company expense capture, review, and reporting.",
+    images: ["/icons/icon-512.png"],
+  },
   icons: {
     icon: [
+      { url: "/icons/favicon-64.png", sizes: "64x64", type: "image/png" },
       { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
       { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
     ],
-    apple: "/icons/icon-192.png",
+    apple: "/icons/apple-touch-icon.png",
   },
 };
 

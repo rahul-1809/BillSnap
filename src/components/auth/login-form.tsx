@@ -17,7 +17,7 @@ const OAUTH_ERROR_MESSAGES: Record<string, string> = {
   NotInvited:
     "This Google account is not on the invited list. Ask your Financial Manager to invite you first.",
   AccessDenied:
-    "Access was denied. Only active invited Granford Hospitality accounts can sign in.",
+    "Access was denied. Only active invited BillSnap accounts can sign in.",
   CredentialsSignin: "Incorrect email or password. Please try again.",
 };
 

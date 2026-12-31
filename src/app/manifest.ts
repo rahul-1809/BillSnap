@@ -2,10 +2,9 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "BillSnap — Granford Hospitality",
+    name: "BillSnap",
     short_name: "BillSnap",
-    description:
-      "Internal expense capture, review, and reporting for Granford Hospitality.",
+    description: "Simple company expense capture, review, and reporting.",
     start_url: "/",
     display: "standalone",
     background_color: "#F7F7F5",

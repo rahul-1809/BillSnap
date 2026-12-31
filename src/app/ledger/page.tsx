@@ -57,7 +57,7 @@ export default async function LedgerPage() {
           </h1>
           <p className="text-sm sm:text-base text-[var(--color-text-muted)]">
             {isDirector
-              ? "Read-only record of all approved Granford Hospitality expenses."
+              ? "Read-only record of all approved company expenses."
               : "Complete audit log of all expenses across every status."}
           </p>
         </header>
