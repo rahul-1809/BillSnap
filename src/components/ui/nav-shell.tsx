@@ -79,11 +79,26 @@ export function NavShell({ user, activeHref, children }: NavShellProps) {
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = React.useState(false);
   const [pendingHref, setPendingHref] = React.useState<string | null>(null);
+  const [showProgress, setShowProgress] = React.useState(false);
+
+  // Refresh router cache only on app/tab resume or reconnect — never blindly wipe cache while navigating
+  useLiveRefresh({ intervalMs: 0, refreshRouter: true });
 
   // Clear optimistic pending indicator once the route finishes changing
   React.useEffect(() => {
     setPendingHref(null);
+    setShowProgress(false);
   }, [pathname]);
+
+  // Only show the slim progress bar if navigation takes >150ms (cached switches stay 100% instant & silent)
+  React.useEffect(() => {
+    if (!pendingHref || pendingHref === pathname) {
+      setShowProgress(false);
+      return;
+    }
+    const timer = setTimeout(() => setShowProgress(true), 150);
+    return () => clearTimeout(timer);
+  }, [pendingHref, pathname]);
 
   const activePath = pendingHref ?? activeHref ?? pathname;
   const isNavigating = pendingHref !== null && pendingHref !== pathname;
@@ -93,9 +108,6 @@ export function NavShell({ user, activeHref, children }: NavShellProps) {
       setPendingHref(href);
     }
   }
-
-  // Keep Server Component views (/review, /bills, /users, etc.) live without competing with navigation
-  useLiveRefresh({ intervalMs: 60_000, refreshRouter: true });
 
   const visibleItems = NAV_ITEMS.filter((item) =>
     item.roles.includes(user.role)
@@ -210,7 +222,7 @@ export function NavShell({ user, activeHref, children }: NavShellProps) {
             </Link>
           </div>
         </div>
-        {isNavigating ? (
+        {showProgress ? (
           <div
             aria-hidden="true"
             className="absolute inset-x-0 bottom-0 h-[2.5px] overflow-hidden bg-[var(--color-surface-muted)]"
@@ -223,7 +235,7 @@ export function NavShell({ user, activeHref, children }: NavShellProps) {
       {/* Main content */}
       <main
         className={`flex-1 mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 pb-24 md:pb-10 transition-opacity duration-150 ${
-          isNavigating ? "opacity-70" : "opacity-100"
+          showProgress ? "opacity-75" : "opacity-100"
         }`}
       >
         {children}

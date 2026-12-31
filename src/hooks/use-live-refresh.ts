@@ -40,11 +40,9 @@ export function useLiveRefresh({
     const onVisibility = () => {
       if (document.visibilityState === "visible") trigger();
     };
-    const onFocus = () => trigger();
     const onOnline = () => trigger();
 
     document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("focus", onFocus);
     window.addEventListener("online", onOnline);
 
     let timer: ReturnType<typeof setInterval> | undefined;
@@ -58,7 +56,6 @@ export function useLiveRefresh({
 
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("focus", onFocus);
       window.removeEventListener("online", onOnline);
       if (timer) clearInterval(timer);
     };
