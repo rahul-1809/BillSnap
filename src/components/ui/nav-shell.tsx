@@ -70,11 +70,13 @@ export interface NavShellProps {
     email: string;
     role: UserRole;
   };
+  activeHref?: string;
   children: React.ReactNode;
 }
 
-export function NavShell({ user, children }: NavShellProps) {
+export function NavShell({ user, activeHref, children }: NavShellProps) {
   const pathname = usePathname();
+  const activePath = activeHref ?? pathname;
   const [moreOpen, setMoreOpen] = React.useState(false);
 
   const visibleItems = NAV_ITEMS.filter((item) =>
@@ -84,7 +86,7 @@ export function NavShell({ user, children }: NavShellProps) {
   const mobilePrimaryItems = hasMore ? visibleItems.slice(0, 4) : visibleItems;
   const mobileMoreItems = hasMore ? visibleItems.slice(4) : [];
   const isMoreActive = mobileMoreItems.some(
-    (item) => pathname === item.href || pathname.startsWith(`${item.href}/`)
+    (item) => activePath === item.href || activePath.startsWith(`${item.href}/`)
   );
   const mobileColumnCount = hasMore
     ? mobilePrimaryItems.length + 1
@@ -132,8 +134,8 @@ export function NavShell({ user, children }: NavShellProps) {
               {visibleItems.map((item) => {
                 const Icon = item.icon;
                 const isActive =
-                  pathname === item.href ||
-                  pathname.startsWith(`${item.href}/`);
+                  activePath === item.href ||
+                  activePath.startsWith(`${item.href}/`);
                 return (
                   <Link
                     key={item.href}
@@ -204,7 +206,7 @@ export function NavShell({ user, children }: NavShellProps) {
           {mobilePrimaryItems.map((item) => {
             const Icon = item.icon;
             const isActive =
-              pathname === item.href || pathname.startsWith(`${item.href}/`);
+              activePath === item.href || activePath.startsWith(`${item.href}/`);
             return (
               <Link
                 key={item.href}
@@ -288,8 +290,8 @@ export function NavShell({ user, children }: NavShellProps) {
               {mobileMoreItems.map((item) => {
                 const Icon = item.icon;
                 const isActive =
-                  pathname === item.href ||
-                  pathname.startsWith(`${item.href}/`);
+                  activePath === item.href ||
+                  activePath.startsWith(`${item.href}/`);
                 return (
                   <Link
                     key={item.href}

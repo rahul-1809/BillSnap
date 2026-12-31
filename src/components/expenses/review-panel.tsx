@@ -352,46 +352,54 @@ export function ReviewPanel({
       </div>
 
       {/* Desktop decision bar */}
-      <div className="hidden lg:flex flex-wrap items-center gap-3 pt-2 border-t border-[var(--color-border)]">
-        <Button
-          size="lg"
-          disabled={actionsDisabled}
-          onClick={handleApprove}
-          className="bg-[var(--color-success)] border-[var(--color-success)] text-[var(--color-on-primary)] hover:opacity-92"
-        >
-          <CheckCircle size={20} weight="bold" aria-hidden="true" />
-          {submitting ? "Saving..." : "Approve"}
-        </Button>
+      <div className="hidden lg:flex flex-col gap-3 pt-4 border-t border-[var(--color-border)]">
+        <div className="grid grid-cols-2 gap-3">
+          <Button
+            size="lg"
+            fullWidth
+            disabled={actionsDisabled}
+            onClick={handleApprove}
+            className="bg-[var(--color-success)] border-[var(--color-success)] text-[var(--color-on-primary)] hover:opacity-92"
+          >
+            <CheckCircle size={20} weight="bold" aria-hidden="true" />
+            {submitting ? "Saving..." : "Approve"}
+          </Button>
 
-        <Button
-          variant="secondary"
-          size="lg"
-          disabled={actionsDisabled}
-          onClick={() => {
-            setReason("");
-            setReasonError(null);
-            setModalMode("SEND_BACK");
-          }}
-          className="border-[var(--color-warning)] text-[var(--color-warning)] hover:bg-[var(--color-warning-bg)]"
-        >
-          <ArrowCounterClockwise size={18} weight="bold" aria-hidden="true" />
-          Send back
-        </Button>
+          <Button
+            variant="secondary"
+            size="lg"
+            fullWidth
+            disabled={actionsDisabled}
+            onClick={() => {
+              setReason("");
+              setReasonError(null);
+              setModalMode("SEND_BACK");
+            }}
+            className="border-[var(--color-warning)] text-[var(--color-warning)] hover:bg-[var(--color-warning-bg)]"
+          >
+            <ArrowCounterClockwise size={18} weight="bold" aria-hidden="true" />
+            Send back
+          </Button>
+        </div>
 
-        <Button
-          variant="secondary"
-          size="lg"
-          disabled={actionsDisabled}
-          onClick={() => {
-            setReason("");
-            setReasonError(null);
-            setModalMode("REJECT");
-          }}
-          className="border-[var(--color-danger)] text-[var(--color-danger)] hover:bg-[var(--color-danger-bg)] ml-auto"
-        >
-          <XCircle size={18} weight="bold" aria-hidden="true" />
-          Reject permanently
-        </Button>
+        <div className="flex items-center justify-between gap-3 pt-3 border-t border-[var(--color-border)]">
+          <p className="text-xs text-[var(--color-text-muted)]">
+            Invalid or duplicate bill?
+          </p>
+          <Button
+            variant="secondary"
+            disabled={actionsDisabled}
+            onClick={() => {
+              setReason("");
+              setReasonError(null);
+              setModalMode("REJECT");
+            }}
+            className="border-[var(--color-danger)]/50 text-[var(--color-danger)] hover:bg-[var(--color-danger-bg)] hover:border-[var(--color-danger)]"
+          >
+            <XCircle size={16} weight="bold" aria-hidden="true" />
+            Reject permanently
+          </Button>
+        </div>
       </div>
 
       {/* Mobile sticky decision bar above bottom nav (64px / 4rem + safe area) */}
