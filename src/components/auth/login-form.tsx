@@ -19,6 +19,8 @@ const OAUTH_ERROR_MESSAGES: Record<string, string> = {
   AccessDenied:
     "Access was denied. Only active invited BillSnap accounts can sign in.",
   CredentialsSignin: "Incorrect email or password. Please try again.",
+  Configuration:
+    "Sign-in service is temporarily unavailable. Please try again in a moment.",
 };
 
 export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
@@ -77,9 +79,13 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
       });
 
       if (!result || result.error) {
-        setError(
-          "Incorrect email or password, or your account has not been activated yet."
-        );
+        if (result?.error === "Configuration") {
+          setError(OAUTH_ERROR_MESSAGES.Configuration);
+        } else {
+          setError(
+            "Incorrect email or password, or your account has not been activated yet."
+          );
+        }
         return;
       }
 
@@ -136,7 +142,7 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           error={emailError}
-          placeholder="you@granfordhospitality.com"
+          placeholder="you@company.com"
         />
 
         <Input

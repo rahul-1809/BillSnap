@@ -349,7 +349,7 @@ export function UsersManager({
                 if (emailError) setEmailError(undefined);
               }}
               error={emailError}
-              placeholder="asha@granfordhospitality.com"
+              placeholder="asha@company.com"
             />
 
             <div className="flex flex-col gap-1.5">

@@ -149,7 +149,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           token.email = dbUser.email;
           token.role = dbUser.role;
           token.isActive = true;
-        } catch {
+        } catch (err) {
+          console.error("[auth] jwt user verification failed:", err);
           return {
             ...token,
             id: undefined,
