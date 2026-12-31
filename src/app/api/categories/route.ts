@@ -26,5 +26,12 @@ export async function GET() {
     .from(categories)
     .orderBy(asc(categories.name));
 
-  return NextResponse.json({ categories: rows });
+  return NextResponse.json(
+    { categories: rows },
+    {
+      headers: {
+        "Cache-Control": "private, max-age=300",
+      },
+    }
+  );
 }

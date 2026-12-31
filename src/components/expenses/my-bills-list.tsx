@@ -1,3 +1,6 @@
+"use client";
+
+import * as React from "react";
 import Link from "next/link";
 import {
   Camera,
@@ -5,10 +8,11 @@ import {
   CaretRight,
   Paperclip,
   ArrowCounterClockwise,
-} from "@phosphor-icons/react/dist/ssr";
+} from "@phosphor-icons/react";
 import type { ExpenseStatus, UserRole } from "@/db/schema";
 import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { formatInr } from "@/lib/money";
 
 export interface MyBillItem {
@@ -28,6 +32,8 @@ export interface MyBillItem {
 export interface MyBillsListProps {
   bills: MyBillItem[];
   role: UserRole;
+  totalCount: number;
+  pageSize: number;
 }
 
 function formatDate(value: string): string {
@@ -40,7 +46,51 @@ function formatDate(value: string): string {
   }).format(parsed);
 }
 
-export function MyBillsList({ bills, role }: MyBillsListProps) {
+export function MyBillsList({
+  bills: initialBills,
+  role,
+  totalCount,
+  pageSize,
+}: MyBillsListProps) {
+  const [bills, setBills] = React.useState<MyBillItem[]>(initialBills);
+  const [page, setPage] = React.useState(1);
+  const [loadingMore, setLoadingMore] = React.useState(false);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
+
+  const hasMore = bills.length < totalCount;
+
+  async function handleLoadMore() {
+    setLoadingMore(true);
+    setLoadError(null);
+    const nextPage = page + 1;
+    try {
+      const res = await fetch(
+        `/api/expenses?page=${nextPage}&limit=${pageSize}`
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !Array.isArray(data.expenses)) {
+        setLoadError(data.error ?? "Could not load more bills.");
+        return;
+      }
+      const nextItems = (data.expenses as MyBillItem[]).map((item) => ({
+        ...item,
+        submittedAt:
+          typeof item.submittedAt === "string"
+            ? item.submittedAt
+            : new Date(item.submittedAt).toISOString(),
+      }));
+      setBills((prev) => {
+        const seen = new Set(prev.map((b) => b.id));
+        return [...prev, ...nextItems.filter((b) => !seen.has(b.id))];
+      });
+      setPage(nextPage);
+    } catch {
+      setLoadError("Network error while loading more bills.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
   if (bills.length === 0) {
     return (
       <Card className="flex flex-col items-center justify-center gap-4 py-12 text-center">
@@ -152,6 +202,28 @@ export function MyBillsList({ bills, role }: MyBillsListProps) {
           </Link>
         );
       })}
+
+      {loadError ? (
+        <p role="alert" className="text-sm text-[var(--color-danger)] text-center">
+          {loadError}
+        </p>
+      ) : null}
+
+      {hasMore ? (
+        <div className="flex flex-col items-center gap-2 pt-2">
+          <p className="text-xs text-[var(--color-text-muted)] tabular-nums">
+            Showing {bills.length} of {totalCount} bills
+          </p>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={loadingMore}
+            onClick={() => void handleLoadMore()}
+          >
+            {loadingMore ? "Loading…" : "Load more"}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

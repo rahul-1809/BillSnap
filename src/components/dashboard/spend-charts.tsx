@@ -107,6 +107,14 @@ export function SpendCharts({
   const [error, setError] = React.useState<string | null>(null);
 
   const customPopoverRef = React.useRef<HTMLDivElement>(null);
+  const metricsCacheRef = React.useRef<Map<string, DashboardMetrics>>(
+    new Map([
+      [
+        `${initialMetrics.range.from ?? ""}|${initialMetrics.range.to ?? ""}`,
+        initialMetrics,
+      ],
+    ])
+  );
 
   React.useEffect(() => {
     if (!customOpen) return;
@@ -131,6 +139,14 @@ export function SpendCharts({
 
   const fetchMetrics = React.useCallback(
     async (nextFrom: string | null, nextTo: string | null) => {
+      const cacheKey = `${nextFrom ?? ""}|${nextTo ?? ""}`;
+      const cached = metricsCacheRef.current.get(cacheKey);
+      if (cached) {
+        setError(null);
+        setMetrics(cached);
+        return;
+      }
+
       setLoading(true);
       setError(null);
       try {
@@ -146,7 +162,9 @@ export function SpendCharts({
           setError(data?.error || "Could not load dashboard metrics.");
           return;
         }
-        setMetrics(data as DashboardMetrics);
+        const nextMetrics = data as DashboardMetrics;
+        metricsCacheRef.current.set(cacheKey, nextMetrics);
+        setMetrics(nextMetrics);
       } catch {
         setError("Network error while loading dashboard metrics.");
       } finally {

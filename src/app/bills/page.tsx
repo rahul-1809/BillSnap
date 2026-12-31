@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { and, desc, eq, ne } from "drizzle-orm";
+import { and, count, desc, eq, ne } from "drizzle-orm";
 import { Camera, CheckCircle } from "@phosphor-icons/react/dist/ssr";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
@@ -24,28 +24,35 @@ export default async function BillsPage({
   const params = await searchParams;
   const justSubmitted = params.submitted === "1";
 
-  const rows = await db
-    .select({
-      id: expenses.id,
-      status: expenses.status,
-      hasBill: expenses.hasBill,
-      billDate: expenses.billDate,
-      vendorName: expenses.vendorName,
-      amountPaise: expenses.amountPaise,
-      category: expenses.category,
-      notes: expenses.notes,
-      fileName: expenses.fileName,
-      decisionReason: expenses.decisionReason,
-      submittedAt: expenses.submittedAt,
-    })
-    .from(expenses)
-    .where(
-      and(
-        eq(expenses.submittedById, session.user.id),
-        ne(expenses.status, "DELETED")
-      )
-    )
-    .orderBy(desc(expenses.submittedAt));
+  const PAGE_SIZE = 20;
+  const whereClause = and(
+    eq(expenses.submittedById, session.user.id),
+    ne(expenses.status, "DELETED")
+  );
+
+  const [rows, totalResult] = await Promise.all([
+    db
+      .select({
+        id: expenses.id,
+        status: expenses.status,
+        hasBill: expenses.hasBill,
+        billDate: expenses.billDate,
+        vendorName: expenses.vendorName,
+        amountPaise: expenses.amountPaise,
+        category: expenses.category,
+        notes: expenses.notes,
+        fileName: expenses.fileName,
+        decisionReason: expenses.decisionReason,
+        submittedAt: expenses.submittedAt,
+      })
+      .from(expenses)
+      .where(whereClause)
+      .orderBy(desc(expenses.submittedAt))
+      .limit(PAGE_SIZE),
+    db.select({ total: count() }).from(expenses).where(whereClause),
+  ]);
+
+  const totalCount = Number(totalResult[0]?.total ?? 0);
 
   const bills = rows.map((row) => ({
     ...row,
@@ -87,7 +94,12 @@ export default async function BillsPage({
           </div>
         ) : null}
 
-        <MyBillsList bills={bills} role={session.user.role} />
+        <MyBillsList
+          bills={bills}
+          role={session.user.role}
+          totalCount={totalCount}
+          pageSize={PAGE_SIZE}
+        />
       </div>
     </NavShell>
   );

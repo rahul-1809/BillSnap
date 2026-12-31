@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { asc, desc, eq } from "drizzle-orm";
+import { asc, count, desc, eq } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import { categories, expenses, users } from "@/db/schema";
@@ -7,6 +7,8 @@ import { NavShell } from "@/components/ui/nav-shell";
 import { LedgerClient } from "@/components/ledger/ledger-client";
 
 export const dynamic = "force-dynamic";
+
+const PAGE_SIZE = 25;
 
 export default async function LedgerPage() {
   const session = await auth();
@@ -19,8 +21,9 @@ export default async function LedgerPage() {
   }
 
   const isDirector = session.user.role === "DIRECTOR";
+  const whereClause = isDirector ? eq(expenses.status, "APPROVED") : undefined;
 
-  const [rows, categoryRows] = await Promise.all([
+  const [rows, totalResult, categoryRows] = await Promise.all([
     db
       .select({
         id: expenses.id,
@@ -37,11 +40,15 @@ export default async function LedgerPage() {
       })
       .from(expenses)
       .innerJoin(users, eq(expenses.submittedById, users.id))
-      .where(isDirector ? eq(expenses.status, "APPROVED") : undefined)
+      .where(whereClause)
       .orderBy(desc(expenses.billDate), desc(expenses.submittedAt))
-      .limit(500),
+      .limit(PAGE_SIZE),
+    db.select({ total: count() }).from(expenses).where(whereClause),
     db.select({ name: categories.name }).from(categories).orderBy(asc(categories.name)),
   ]);
+
+  const totalCount = Number(totalResult[0]?.total ?? 0);
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
 
   const initialItems = rows.map((row) => ({
     ...row,
@@ -64,6 +71,13 @@ export default async function LedgerPage() {
 
         <LedgerClient
           initialItems={initialItems}
+          initialPagination={{
+            page: 1,
+            limit: PAGE_SIZE,
+            totalCount,
+            totalPages,
+            hasMore: totalPages > 1,
+          }}
           categories={categoryRows.map((c) => c.name)}
           role={session.user.role}
         />

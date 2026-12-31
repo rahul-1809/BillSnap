@@ -30,8 +30,17 @@ export interface LedgerItem {
   submittedByRole: UserRole;
 }
 
+export interface LedgerPagination {
+  page: number;
+  limit: number;
+  totalCount: number;
+  totalPages: number;
+  hasMore: boolean;
+}
+
 export interface LedgerClientProps {
   initialItems: LedgerItem[];
+  initialPagination: LedgerPagination;
   categories: string[];
   role: UserRole;
 }
@@ -58,6 +67,7 @@ function formatDate(value: string | null): string {
 
 export function LedgerClient({
   initialItems,
+  initialPagination,
   categories,
   role,
 }: LedgerClientProps) {
@@ -65,6 +75,9 @@ export function LedgerClient({
   const isManager = role === "MANAGER";
 
   const [items, setItems] = React.useState<LedgerItem[]>(initialItems);
+  const [pagination, setPagination] =
+    React.useState<LedgerPagination>(initialPagination);
+  const [page, setPage] = React.useState(initialPagination.page);
   const [status, setStatus] = React.useState<"" | ExpenseStatus>("");
   const [category, setCategory] = React.useState("");
   const [from, setFrom] = React.useState("");
@@ -73,12 +86,23 @@ export function LedgerClient({
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const isFirstRender = React.useRef(true);
+  const prevFiltersKey = React.useRef("");
 
   const hasFilters = Boolean(status || category || from || to || q.trim());
 
   React.useEffect(() => {
+    const filtersKey = `${status}|${category}|${from}|${to}|${q.trim()}`;
     if (isFirstRender.current) {
       isFirstRender.current = false;
+      prevFiltersKey.current = filtersKey;
+      return;
+    }
+
+    const filtersChanged = prevFiltersKey.current !== filtersKey;
+    prevFiltersKey.current = filtersKey;
+    const effectivePage = filtersChanged ? 1 : page;
+    if (filtersChanged && page !== 1) {
+      setPage(1);
       return;
     }
 
@@ -93,6 +117,8 @@ export function LedgerClient({
         if (from) params.set("from", from);
         if (to) params.set("to", to);
         if (q.trim()) params.set("q", q.trim());
+        params.set("page", String(effectivePage));
+        params.set("limit", String(initialPagination.limit));
 
         const res = await fetch(`/api/ledger?${params.toString()}`, {
           signal: controller.signal,
@@ -104,6 +130,9 @@ export function LedgerClient({
           return;
         }
         setItems(Array.isArray(data.expenses) ? data.expenses : []);
+        if (data.pagination) {
+          setPagination(data.pagination as LedgerPagination);
+        }
       } catch (err) {
         if ((err as Error).name !== "AbortError") {
           setError("Could not refresh ledger. Please try again.");
@@ -111,13 +140,13 @@ export function LedgerClient({
       } finally {
         setLoading(false);
       }
-    }, 200);
+    }, filtersChanged ? 200 : 0);
 
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [status, category, from, to, q, isManager]);
+  }, [status, category, from, to, q, page, isManager, initialPagination.limit]);
 
   function clearFilters() {
     setStatus("");
@@ -125,6 +154,7 @@ export function LedgerClient({
     setFrom("");
     setTo("");
     setQ("");
+    setPage(1);
   }
 
   return (
@@ -405,6 +435,47 @@ export function LedgerClient({
               </Link>
             ))}
           </div>
+          {/* Pagination */}
+          {pagination.totalPages > 1 ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <p className="text-sm text-[var(--color-text-muted)] tabular-nums">
+                Showing{" "}
+                <span className="font-medium text-[var(--color-text)]">
+                  {(pagination.page - 1) * pagination.limit + 1}–
+                  {Math.min(
+                    pagination.page * pagination.limit,
+                    pagination.totalCount
+                  )}
+                </span>{" "}
+                of{" "}
+                <span className="font-medium text-[var(--color-text)]">
+                  {pagination.totalCount}
+                </span>{" "}
+                records
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={loading || pagination.page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  Previous
+                </Button>
+                <span className="px-2 text-sm text-[var(--color-text-muted)] tabular-nums">
+                  Page {pagination.page} / {pagination.totalPages}
+                </span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={loading || !pagination.hasMore}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          ) : null}
         </>
       )}
     </div>

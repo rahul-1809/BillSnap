@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq, gte, ilike, lte, or, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, gte, ilike, lte, or, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { expenses, users } from "@/db/schema";
 import type { ExpenseStatus } from "@/db/schema";
@@ -7,6 +7,9 @@ import { AuthError, requireRole } from "@/lib/auth-helpers";
 import { isValidCalendarDate } from "@/lib/expense-schemas";
 
 export const dynamic = "force-dynamic";
+
+const DEFAULT_PAGE_SIZE = 25;
+const MAX_PAGE_SIZE = 100;
 
 const VALID_STATUSES: ExpenseStatus[] = [
   "PENDING",
@@ -70,30 +73,58 @@ export async function GET(request: Request) {
     }
   }
 
-  const rows = await db
-    .select({
-      id: expenses.id,
-      status: expenses.status,
-      hasBill: expenses.hasBill,
-      billDate: expenses.billDate,
-      vendorName: expenses.vendorName,
-      amountPaise: expenses.amountPaise,
-      category: expenses.category,
-      notes: expenses.notes,
-      submittedAt: expenses.submittedAt,
-      submittedByName: users.name,
-      submittedByRole: users.role,
-    })
-    .from(expenses)
-    .innerJoin(users, eq(expenses.submittedById, users.id))
-    .where(conditions.length > 0 ? and(...conditions) : undefined)
-    .orderBy(desc(expenses.billDate), desc(expenses.submittedAt))
-    .limit(500);
+  const pageRaw = Number.parseInt(searchParams.get("page") ?? "1", 10);
+  const limitRaw = Number.parseInt(
+    searchParams.get("limit") ?? String(DEFAULT_PAGE_SIZE),
+    10
+  );
+  const page = Number.isFinite(pageRaw) && pageRaw > 0 ? pageRaw : 1;
+  const limit =
+    Number.isFinite(limitRaw) && limitRaw > 0
+      ? Math.min(limitRaw, MAX_PAGE_SIZE)
+      : DEFAULT_PAGE_SIZE;
+  const offset = (page - 1) * limit;
+
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+  const [rows, totalResult] = await Promise.all([
+    db
+      .select({
+        id: expenses.id,
+        status: expenses.status,
+        hasBill: expenses.hasBill,
+        billDate: expenses.billDate,
+        vendorName: expenses.vendorName,
+        amountPaise: expenses.amountPaise,
+        category: expenses.category,
+        notes: expenses.notes,
+        submittedAt: expenses.submittedAt,
+        submittedByName: users.name,
+        submittedByRole: users.role,
+      })
+      .from(expenses)
+      .innerJoin(users, eq(expenses.submittedById, users.id))
+      .where(whereClause)
+      .orderBy(desc(expenses.billDate), desc(expenses.submittedAt))
+      .limit(limit)
+      .offset(offset),
+    db.select({ total: count() }).from(expenses).where(whereClause),
+  ]);
+
+  const totalCount = Number(totalResult[0]?.total ?? 0);
+  const totalPages = Math.max(1, Math.ceil(totalCount / limit));
 
   return NextResponse.json({
     expenses: rows.map((row) => ({
       ...row,
       submittedAt: row.submittedAt.toISOString(),
     })),
+    pagination: {
+      page,
+      limit,
+      totalCount,
+      totalPages,
+      hasMore: page < totalPages,
+    },
   });
 }

@@ -154,6 +154,11 @@ export const expenses = pgTable(
     index("expenses_submitted_by_idx").on(table.submittedById),
     index("expenses_reviewed_by_idx").on(table.reviewedById),
     index("expenses_bill_date_idx").on(table.billDate),
+    index("expenses_status_bill_date_idx").on(table.status, table.billDate),
+    index("expenses_submitted_by_submitted_at_idx").on(
+      table.submittedById,
+      table.submittedAt
+    ),
   ]
 );
 

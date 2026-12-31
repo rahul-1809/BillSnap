@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq, ne } from "drizzle-orm";
+import { and, count, desc, eq, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { categories, expenseAuditLogs, expenses } from "@/db/schema";
 import { AuthError, requireRole } from "@/lib/auth-helpers";
@@ -36,7 +36,7 @@ function isOwnedFileKey(userId: string, fileKey: string): boolean {
   return fileKey.startsWith(`bills/${userId}/`);
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   let user;
   try {
     user = await requireRole(["DIRECTOR", "MANAGER", "ASSISTANT"]);
@@ -47,18 +47,43 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const rows = await db
-    .select(EXPENSE_RESPONSE_COLUMNS)
-    .from(expenses)
-    .where(
-      and(
-        eq(expenses.submittedById, user.id),
-        ne(expenses.status, "DELETED")
-      )
-    )
-    .orderBy(desc(expenses.submittedAt));
+  const { searchParams } = new URL(request.url);
+  const pageRaw = Number.parseInt(searchParams.get("page") ?? "1", 10);
+  const limitRaw = Number.parseInt(searchParams.get("limit") ?? "20", 10);
+  const page = Number.isFinite(pageRaw) && pageRaw > 0 ? pageRaw : 1;
+  const limit =
+    Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(limitRaw, 100) : 20;
+  const offset = (page - 1) * limit;
 
-  return NextResponse.json({ expenses: rows });
+  const whereClause = and(
+    eq(expenses.submittedById, user.id),
+    ne(expenses.status, "DELETED")
+  );
+
+  const [rows, totalResult] = await Promise.all([
+    db
+      .select(EXPENSE_RESPONSE_COLUMNS)
+      .from(expenses)
+      .where(whereClause)
+      .orderBy(desc(expenses.submittedAt))
+      .limit(limit)
+      .offset(offset),
+    db.select({ total: count() }).from(expenses).where(whereClause),
+  ]);
+
+  const totalCount = Number(totalResult[0]?.total ?? 0);
+  const totalPages = Math.max(1, Math.ceil(totalCount / limit));
+
+  return NextResponse.json({
+    expenses: rows,
+    pagination: {
+      page,
+      limit,
+      totalCount,
+      totalPages,
+      hasMore: page < totalPages,
+    },
+  });
 }
 
 export async function POST(request: Request) {
