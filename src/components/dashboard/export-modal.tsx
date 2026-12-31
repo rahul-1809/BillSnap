@@ -227,7 +227,7 @@ export function ExportModal({
             </div>
             {format === "html" ? (
               <p className="text-xs text-[var(--color-text-muted)]">
-                Mobile-friendly report — tap any bill link directly to open the photo or PDF without unzipping.
+                Mobile-friendly report. Tap any bill link directly to open the photo or PDF without unzipping.
               </p>
             ) : null}
           </div>

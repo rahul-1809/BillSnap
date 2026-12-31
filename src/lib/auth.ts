@@ -12,6 +12,23 @@ const credentialsSchema = z.object({
   password: z.string().min(1),
 });
 
+// Lightweight 30s cache inside jwt callback so navigating between pages doesn't hit Postgres on every session check.
+// Sensitive mutations still verify live in requireRole().
+const JWT_USER_CACHE_TTL_MS = 30_000;
+const jwtUserCache = new Map<
+  string,
+  {
+    expiresAt: number;
+    data: {
+      name: string;
+      email: string;
+      role: "DIRECTOR" | "MANAGER" | "ASSISTANT";
+      avatar: string | null;
+      isActive: boolean;
+    } | null;
+  }
+>();
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
   session: {
     strategy: "jwt",
@@ -126,6 +143,25 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       }
 
       if (token.id && typeof token.id === "string") {
+        const cached = jwtUserCache.get(token.id);
+        if (cached && cached.expiresAt > Date.now()) {
+          if (!cached.data || !cached.data.isActive) {
+            return {
+              ...token,
+              id: undefined,
+              role: undefined,
+              avatar: null,
+              isActive: false,
+            };
+          }
+          token.name = cached.data.name;
+          token.email = cached.data.email;
+          token.role = cached.data.role;
+          token.avatar = cached.data.avatar;
+          token.isActive = true;
+          return token;
+        }
+
         try {
           const [dbUser] = await db
             .select({
@@ -139,6 +175,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             .from(users)
             .where(eq(users.id, token.id))
             .limit(1);
+
+          jwtUserCache.set(token.id, {
+            expiresAt: Date.now() + JWT_USER_CACHE_TTL_MS,
+            data: dbUser
+              ? {
+                  name: dbUser.name,
+                  email: dbUser.email,
+                  role: dbUser.role,
+                  avatar: dbUser.avatar ?? null,
+                  isActive: dbUser.isActive,
+                }
+              : null,
+          });
 
           if (!dbUser || !dbUser.isActive) {
             return {

@@ -80,8 +80,8 @@ export function NavShell({ user, activeHref, children }: NavShellProps) {
   const activePath = activeHref ?? pathname;
   const [moreOpen, setMoreOpen] = React.useState(false);
 
-  // Keep Server Component views (/review, /bills, /users, etc.) live without manual reloads
-  useLiveRefresh({ intervalMs: 25_000, refreshRouter: true });
+  // Keep Server Component views (/review, /bills, /users, etc.) live without competing with navigation
+  useLiveRefresh({ intervalMs: 60_000, refreshRouter: true });
 
   const visibleItems = NAV_ITEMS.filter((item) =>
     item.roles.includes(user.role)

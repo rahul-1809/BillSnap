@@ -1,7 +1,6 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { and, count, desc, eq, ne } from "drizzle-orm";
-import { Camera, CheckCircle } from "@phosphor-icons/react/dist/ssr";
+import { CheckCircle } from "@phosphor-icons/react/dist/ssr";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import { expenses } from "@/db/schema";
@@ -62,22 +61,13 @@ export default async function BillsPage({
   return (
     <NavShell user={session.user}>
       <div className="mx-auto max-w-3xl flex flex-col gap-5">
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-col gap-1">
-            <h1 className="text-3xl tracking-tight text-[var(--color-text)]">
-              My Bills
-            </h1>
-            <p className="text-sm sm:text-base text-[var(--color-text-muted)]">
-              Track the status of bills and expenses you have submitted.
-            </p>
-          </div>
-          <Link
-            href="/submit"
-            className="inline-flex items-center justify-center gap-2 min-h-[44px] rounded-[var(--radius-md)] bg-[var(--color-primary)] px-4 py-2.5 text-sm font-medium text-[var(--color-on-primary)] hover:opacity-90 transition-opacity whitespace-nowrap"
-          >
-            <Camera size={18} weight="regular" aria-hidden="true" />
-            Add Bill
-          </Link>
+        <header className="flex flex-col gap-1">
+          <h1 className="text-3xl tracking-tight text-[var(--color-text)]">
+            My Bills
+          </h1>
+          <p className="text-sm sm:text-base text-[var(--color-text-muted)]">
+            Track the status of bills and expenses you have submitted.
+          </p>
         </header>
 
         {justSubmitted ? (

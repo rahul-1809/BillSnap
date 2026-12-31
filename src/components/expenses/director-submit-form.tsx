@@ -19,6 +19,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { toPaise } from "@/lib/money";
 import { ALLOWED_MIME_TYPES, validateBillFile } from "@/lib/upload-validation";
+import { compressBillImage } from "@/lib/compress-image";
 
 export interface UploadedBillMeta {
   fileKey: string;
@@ -133,8 +134,9 @@ export function DirectorSubmitForm({
 
     setUploading(true);
     try {
+      const prepared = await compressBillImage(file);
       const fd = new FormData();
-      fd.append("file", file);
+      fd.append("file", prepared);
       const res = await fetch("/api/expenses/upload", {
         method: "POST",
         body: fd,
@@ -162,7 +164,7 @@ export function DirectorSubmitForm({
             setAiData(extracted);
             if (extracted.aiStatus === "FAILED") {
               setExtractionNotice(
-                "Couldn't read this bill automatically — our team will fill in the details."
+                "Couldn't read this bill automatically. Our team will fill in the details."
               );
             } else if (
               extracted.aiSuggestedCategories &&
@@ -176,7 +178,7 @@ export function DirectorSubmitForm({
         } catch {
           setAiData({ aiStatus: "FAILED" });
           setExtractionNotice(
-            "Couldn't read this bill automatically — our team will fill in the details."
+            "Couldn't read this bill automatically. Our team will fill in the details."
           );
         } finally {
           setExtracting(false);
@@ -591,7 +593,7 @@ export function DirectorSubmitForm({
             htmlFor="director-notes"
             className="text-sm font-medium text-[var(--color-text)]"
           >
-            {hasBill ? "Notes (optional)" : "Notes — why is there no bill?"}
+            {hasBill ? "Notes (optional)" : "Notes (why is there no bill?)"}
             {!hasBill ? (
               <span className="ml-0.5 text-[var(--color-danger)]" aria-hidden="true">
                 *

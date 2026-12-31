@@ -256,15 +256,25 @@ export function SpendCharts({
 
   return (
     <div className="flex flex-col gap-5 sm:gap-6">
-      {/* Compact Header Row: Spend Overview  [This Month] [3M] [Custom]  [Export] */}
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="font-serif text-3xl tracking-tight text-[var(--color-primary)]">
-          Spend Overview
-        </h1>
+      {/* Compact Header Row: mobile pairs Spend Overview + Export on Row 1, pills full width on Row 2; desktop is one single row */}
+      <header className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="font-serif text-3xl tracking-tight text-[var(--color-primary)]">
+            Spend Overview
+          </h1>
+          <button
+            type="button"
+            onClick={() => setExportOpen(true)}
+            className="lg:hidden min-h-[42px] inline-flex items-center gap-1.5 rounded-[var(--radius-full)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-3.5 text-sm font-medium text-[var(--color-primary)] hover:bg-[var(--color-surface-muted)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <DownloadSimple size={16} aria-hidden="true" />
+            Export
+          </button>
+        </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2">
           <div
-            className="inline-flex items-center rounded-[var(--radius-full)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] p-1"
+            className="flex flex-1 lg:flex-none items-center justify-between lg:justify-start rounded-[var(--radius-full)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] p-1"
             role="group"
             aria-label="Dashboard date range"
           >
@@ -273,7 +283,7 @@ export function SpendCharts({
               onClick={() => handlePreset("this-month")}
               aria-pressed={preset === "this-month"}
               className={[
-                "min-h-[38px] rounded-[var(--radius-full)] px-3.5 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap",
+                "min-h-[38px] rounded-[var(--radius-full)] px-3 sm:px-3.5 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap",
                 preset === "this-month"
                   ? "bg-[var(--color-primary)] text-[var(--color-on-primary)]"
                   : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]",
@@ -286,7 +296,7 @@ export function SpendCharts({
               onClick={() => handlePreset("last-3-months")}
               aria-pressed={preset === "last-3-months"}
               className={[
-                "min-h-[38px] rounded-[var(--radius-full)] px-3.5 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap",
+                "min-h-[38px] rounded-[var(--radius-full)] px-3 sm:px-3.5 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap",
                 preset === "last-3-months"
                   ? "bg-[var(--color-primary)] text-[var(--color-on-primary)]"
                   : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]",
@@ -299,7 +309,7 @@ export function SpendCharts({
               onClick={() => handlePreset("all")}
               aria-pressed={preset === "all"}
               className={[
-                "min-h-[38px] rounded-[var(--radius-full)] px-3.5 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap",
+                "min-h-[38px] rounded-[var(--radius-full)] px-3 sm:px-3.5 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap",
                 preset === "all"
                   ? "bg-[var(--color-primary)] text-[var(--color-on-primary)]"
                   : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]",
@@ -315,7 +325,7 @@ export function SpendCharts({
                 aria-expanded={customOpen}
                 aria-pressed={preset === "custom"}
                 className={[
-                  "min-h-[38px] inline-flex items-center gap-1.5 rounded-[var(--radius-full)] px-3.5 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap",
+                  "min-h-[38px] inline-flex items-center gap-1.5 rounded-[var(--radius-full)] px-3 sm:px-3.5 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap",
                   preset === "custom"
                     ? "bg-[var(--color-primary)] text-[var(--color-on-primary)]"
                     : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]",
@@ -371,7 +381,7 @@ export function SpendCharts({
           <button
             type="button"
             onClick={() => setExportOpen(true)}
-            className="min-h-[44px] inline-flex items-center gap-2 rounded-[var(--radius-full)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-4 text-sm font-medium text-[var(--color-primary)] hover:bg-[var(--color-surface-muted)] transition-colors cursor-pointer whitespace-nowrap"
+            className="hidden lg:inline-flex min-h-[44px] items-center gap-2 rounded-[var(--radius-full)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-4 text-sm font-medium text-[var(--color-primary)] hover:bg-[var(--color-surface-muted)] transition-colors cursor-pointer whitespace-nowrap"
           >
             <DownloadSimple size={16} aria-hidden="true" />
             Export

@@ -13,6 +13,7 @@ import type { AiStatus, UserRole } from "@/db/schema";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toPaise } from "@/lib/money";
+import { compressBillImage } from "@/lib/compress-image";
 
 export interface ResubmitFormProps {
   expenseId: string;
@@ -95,8 +96,9 @@ export function ResubmitForm({
     setUploading(true);
 
     try {
+      const prepared = await compressBillImage(file);
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append("file", prepared);
 
       const uploadRes = await fetch("/api/expenses/upload", {
         method: "POST",
@@ -353,7 +355,7 @@ export function ResubmitForm({
 
         {extractionFallback ? (
           <p className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-muted)] px-3.5 py-2.5 text-sm text-[var(--color-text-muted)]">
-            Couldn&apos;t read this bill automatically — our team will fill in the details.
+            Couldn&apos;t read this bill automatically. Our team will fill in the details.
           </p>
         ) : null}
 

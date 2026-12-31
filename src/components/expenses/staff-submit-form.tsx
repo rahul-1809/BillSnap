@@ -20,6 +20,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { toPaise } from "@/lib/money";
 import { ALLOWED_MIME_TYPES, validateBillFile } from "@/lib/upload-validation";
+import { compressBillImage } from "@/lib/compress-image";
 import type { HiddenAiData, UploadedBillMeta } from "./director-submit-form";
 
 export interface StaffSubmitFormProps {
@@ -127,8 +128,9 @@ export function StaffSubmitForm({
 
     setUploading(true);
     try {
+      const prepared = await compressBillImage(file);
       const fd = new FormData();
-      fd.append("file", file);
+      fd.append("file", prepared);
       const res = await fetch("/api/expenses/upload", {
         method: "POST",
         body: fd,
@@ -170,14 +172,14 @@ export function StaffSubmitForm({
               }
             } else if (extracted.aiStatus === "FAILED") {
               setExtractionNotice(
-                "Couldn't read this bill automatically — please enter the details below."
+                "Couldn't read this bill automatically. Please enter the details below."
               );
             }
           }
         } catch {
           setAiData({ aiStatus: "FAILED" });
           setExtractionNotice(
-            "Couldn't read this bill automatically — please enter the details below."
+            "Couldn't read this bill automatically. Please enter the details below."
           );
         } finally {
           setExtracting(false);
@@ -503,7 +505,7 @@ export function StaffSubmitForm({
               aria-describedby={
                 fieldErrors.noBillReason ? "staff-no-bill-reason-error" : undefined
               }
-              placeholder="e.g. Metered auto fare — no printed receipt provided"
+              placeholder="e.g. Metered auto fare, no printed receipt provided"
               value={noBillReason}
               onChange={(e) => {
                 setNoBillReason(e.target.value);
