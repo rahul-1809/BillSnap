@@ -9,6 +9,7 @@ import { getBillObjectBuffer } from "@/lib/r2";
 import {
   buildExportRows,
   generateCsv,
+  generateHtmlReport,
   generateXlsxBuffer,
   generateZipBuffer,
   type ZipBillFile,
@@ -31,11 +32,16 @@ export async function GET(request: NextRequest) {
     const fromParam = searchParams.get("from")?.trim() || null;
     const toParam = searchParams.get("to")?.trim() || null;
     const formatParam = (searchParams.get("format") || "xlsx").toLowerCase();
-    const includeFiles = searchParams.get("includeFiles") === "true";
+    const includeFiles =
+      formatParam !== "html" && searchParams.get("includeFiles") === "true";
 
-    if (formatParam !== "xlsx" && formatParam !== "csv") {
+    if (
+      formatParam !== "xlsx" &&
+      formatParam !== "csv" &&
+      formatParam !== "html"
+    ) {
       return NextResponse.json(
-        { error: "Invalid export format. Use 'xlsx' or 'csv'." },
+        { error: "Invalid export format. Use 'xlsx', 'csv', or 'html'." },
         { status: 400 }
       );
     }
@@ -112,11 +118,19 @@ export async function GET(request: NextRequest) {
     const dataBuffer =
       formatParam === "csv"
         ? Buffer.from(generateCsv(exportRows), "utf8")
-        : await generateXlsxBuffer(exportRows, {
-            baseUrl: requestOrigin,
-            useRelativeFileLinks: includeFiles,
-            rangeLabel,
-          });
+        : formatParam === "html"
+          ? Buffer.from(
+              generateHtmlReport(exportRows, {
+                baseUrl: requestOrigin,
+                rangeLabel,
+              }),
+              "utf8"
+            )
+          : await generateXlsxBuffer(exportRows, {
+              baseUrl: requestOrigin,
+              useRelativeFileLinks: includeFiles,
+              rangeLabel,
+            });
 
     if (includeFiles) {
       const billFiles: ZipBillFile[] = [];
@@ -162,7 +176,9 @@ export async function GET(request: NextRequest) {
     const contentType =
       formatParam === "csv"
         ? "text/csv; charset=utf-8"
-        : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+        : formatParam === "html"
+          ? "text/html; charset=utf-8"
+          : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     return new NextResponse(new Uint8Array(dataBuffer), {
       status: 200,

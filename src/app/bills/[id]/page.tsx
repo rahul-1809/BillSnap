@@ -273,7 +273,7 @@ export default async function BillDetailPage({
 
   return (
     <NavShell user={session.user} activeHref={backHref}>
-      <div className="mx-auto max-w-6xl flex flex-col gap-5">
+      <div className="mx-auto max-w-6xl flex flex-col gap-5 pb-32 lg:pb-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href={backHref}

@@ -171,22 +171,19 @@ export function ProfileClient({ initialProfile }: { initialProfile: ProfileData 
                     type="button"
                     onClick={() => setAvatar(preset.id)}
                     aria-pressed={selected}
-                    aria-label={`${preset.group} avatar: ${preset.label}`}
+                    aria-label={preset.label}
                     className={[
-                      "relative flex flex-col items-center gap-1.5 rounded-[var(--radius-md)] border p-2.5 transition-colors cursor-pointer min-h-[44px]",
+                      "relative flex items-center justify-center rounded-[var(--radius-lg)] border p-2.5 transition-all cursor-pointer min-h-[68px]",
                       selected
-                        ? "border-[var(--color-primary)] bg-[var(--color-surface-muted)]"
+                        ? "border-[var(--color-primary)] bg-[var(--color-surface-muted)] ring-2 ring-[var(--color-primary)]/15"
                         : "border-[var(--color-border)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-muted)]/60",
                     ].join(" ")}
                   >
                     <Avatar
                       name={name || initialProfile.name}
                       avatarId={preset.id}
-                      size={44}
+                      size={52}
                     />
-                    <span className="text-[11px] font-medium text-[var(--color-text-muted)]">
-                      {preset.label}
-                    </span>
                     {selected ? (
                       <span className="absolute top-1.5 right-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-[var(--color-primary)] text-white">
                         <Check size={10} weight="bold" aria-hidden="true" />

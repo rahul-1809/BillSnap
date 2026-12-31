@@ -186,6 +186,142 @@ export function generateCsv(rows: ExportRow[]): string {
   return [headerLine, ...dataLines].join("\r\n");
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/**
+ * Generates a self-contained mobile-friendly HTML report where tapping any bill link
+ * directly opens the receipt image/PDF in BillSnap without needing to unzip on mobile.
+ */
+export function generateHtmlReport(
+  rows: ExportRow[],
+  options: { baseUrl?: string; rangeLabel?: string } = {}
+): string {
+  const cleanBaseUrl = (options.baseUrl ?? "").replace(/\/+$/, "");
+  const totalPaise = rows.reduce(
+    (sum, r) => sum + Math.round((Number.isFinite(r.amountInr) ? r.amountInr : 0) * 100),
+    0
+  );
+  const avgPaise = rows.length > 0 ? Math.round(totalPaise / rows.length) : 0;
+
+  const categoryTotals = new Map<string, number>();
+  for (const r of rows) {
+    const key = r.category.trim() || "Uncategorized";
+    categoryTotals.set(key, (categoryTotals.get(key) ?? 0) + Math.round(r.amountInr * 100));
+  }
+  const catList = Array.from(categoryTotals.entries()).sort((a, b) => b[1] - a[1]);
+
+  const catHtml = catList
+    .map(([cat, paise]) => {
+      const pct = totalPaise > 0 ? Math.round((paise / totalPaise) * 1000) / 10 : 0;
+      return `<div class="bar-row">
+        <div class="bar-head"><span>${escapeHtml(cat)}</span><span>${escapeHtml(formatInr(paise))} · ${pct}%</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:${Math.max(pct, 2)}%"></div></div>
+      </div>`;
+    })
+    .join("\n");
+
+  const tableRowsHtml = rows
+    .map((r) => {
+      const href = r.billFileName
+        ? cleanBaseUrl
+          ? `${cleanBaseUrl}/api/expenses/${encodeURIComponent(r.expenseId)}/file`
+          : `/api/expenses/${encodeURIComponent(r.expenseId)}/file`
+        : "";
+      const fileCell = href
+        ? `<a class="file-link" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">Open bill</a>`
+        : `<span class="muted">—</span>`;
+      return `<tr>
+        <td data-label="Date">${escapeHtml(r.billDate || "—")}</td>
+        <td data-label="Vendor"><strong>${escapeHtml(r.vendorName || r.category)}</strong>${
+          r.notes ? `<div class="sub">${escapeHtml(r.notes)}</div>` : ""
+        }</td>
+        <td data-label="Category"><span class="pill">${escapeHtml(r.category)}</span></td>
+        <td data-label="Submitted by">${escapeHtml(r.submittedBy)}</td>
+        <td data-label="Amount" class="num">${escapeHtml(r.amountFormatted)}</td>
+        <td data-label="Bill File">${fileCell}</td>
+      </tr>`;
+    })
+    .join("\n");
+
+  const rangeText = escapeHtml(options.rangeLabel || "All dates");
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>BillSnap Expense Report (${rangeText})</title>
+<style>
+  :root { --bg:#F7F7F5; --surface:#FFFFFF; --primary:#1B1B1B; --muted:#575856; --border:#EAEAEA; --teal:#09515E; --gold:#AA8453; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:20px; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--primary); line-height:1.45; }
+  .wrap { max-width:980px; margin:0 auto; display:flex; flex-direction:column; gap:18px; }
+  header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; }
+  h1 { margin:0; font-size:26px; letter-spacing:-0.02em; }
+  .sub { font-size:12px; color:var(--muted); margin-top:2px; }
+  .print-btn { border:1px solid var(--primary); background:var(--primary); color:#fff; padding:10px 16px; border-radius:10px; font-size:14px; font-weight:600; cursor:pointer; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:16px; }
+  .kpi-label { font-size:11px; text-transform:uppercase; letter-spacing:0.06em; color:var(--muted); font-weight:600; }
+  .kpi-val { font-size:22px; font-weight:700; margin-top:6px; font-variant-numeric:tabular-nums; }
+  .bars { display:flex; flex-direction:column; gap:10px; margin-top:10px; }
+  .bar-head { display:flex; justify-content:space-between; font-size:13px; margin-bottom:4px; font-variant-numeric:tabular-nums; }
+  .bar-track { height:8px; border-radius:99px; background:#F1F0EC; overflow:hidden; }
+  .bar-fill { height:100%; border-radius:99px; background:var(--teal); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th { text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:0.05em; color:var(--muted); padding:10px 12px; border-bottom:2px solid var(--gold); background:#F7F7F5; }
+  td { padding:12px; border-bottom:1px solid var(--border); vertical-align:top; }
+  .num { text-align:right; font-weight:600; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:99px; background:#F1F0EC; font-size:12px; }
+  .file-link { display:inline-block; padding:6px 12px; border-radius:8px; background:#E6F2F3; color:var(--teal); font-weight:600; text-decoration:none; white-space:nowrap; }
+  .muted { color:var(--muted); }
+  @media (max-width:640px) {
+    body { padding:12px; }
+    thead { display:none; }
+    tr { display:block; border:1px solid var(--border); border-radius:12px; padding:10px; margin-bottom:10px; background:#fff; }
+    td { display:flex; justify-content:space-between; gap:12px; border:none; padding:5px 4px; text-align:right; }
+    td::before { content:attr(data-label); font-weight:600; font-size:11px; text-transform:uppercase; color:var(--muted); text-align:left; }
+  }
+  @media print { .print-btn { display:none; } body { background:#fff; padding:0; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>BillSnap Expense Report</h1>
+      <div class="sub">Approved expenses · ${rangeText}</div>
+    </div>
+    <button class="print-btn" onclick="window.print()">Print / Save PDF</button>
+  </header>
+
+  <section class="kpis">
+    <div class="card" style="border-top:3px solid var(--teal)"><div class="kpi-label">Total Approved</div><div class="kpi-val">${escapeHtml(formatInr(totalPaise))}</div></div>
+    <div class="card" style="border-top:3px solid var(--gold)"><div class="kpi-label">Approved Bills</div><div class="kpi-val">${rows.length}</div></div>
+    <div class="card"><div class="kpi-label">Avg. Bill Size</div><div class="kpi-val">${escapeHtml(formatInr(avgPaise))}</div></div>
+  </section>
+
+  ${catHtml ? `<section class="card"><div class="kpi-label">Spend by Category</div><div class="bars">${catHtml}</div></section>` : ""}
+
+  <section class="card" style="padding:0;overflow:hidden">
+    <table>
+      <thead><tr><th>Date</th><th>Vendor / Notes</th><th>Category</th><th>Submitted by</th><th style="text-align:right">Amount</th><th>Bill File</th></tr></thead>
+      <tbody>${tableRowsHtml || `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:24px">No approved expenses in this range.</td></tr>`}</tbody>
+    </table>
+  </section>
+  <div class="sub" style="text-align:center">Sign in to BillSnap to open private bill photos and PDFs.</div>
+</div>
+</body>
+</html>`;
+}
+
 function buildVisualBar(ratio: number, width = 18): string {
   const clamped = Math.max(0, Math.min(1, ratio));
   const filled = clamped > 0 ? Math.max(1, Math.round(clamped * width)) : 0;

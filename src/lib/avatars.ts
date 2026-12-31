@@ -2,97 +2,79 @@ export interface AvatarPreset {
   id: string;
   label: string;
   group: "Male" | "Female" | "Neutral";
+  src?: string;
   bg: string;
-  skin: string;
-  hair: string;
-  shirt: string;
-  style: "short" | "side" | "glasses" | "bob" | "long" | "bun" | "monogram" | "spark";
+  fg: string;
+  border?: string;
 }
 
 /**
- * Curated Granford-harmonized preset avatars for user profiles.
- * Zero external CDN dependencies — rendered as crisp inline SVGs.
+ * Modern illustrated corporate profile avatars (stored locally under /public/avatars)
+ * plus two clean brand-harmonized monogram options.
  */
 export const AVATAR_PRESETS: AvatarPreset[] = [
   {
     id: "male-1",
-    label: "Executive",
+    label: "Male avatar 1",
     group: "Male",
+    src: "/avatars/male-1.jpg",
     bg: "#E6F2F3",
-    skin: "#D9A982",
-    hair: "#1B1B1B",
-    shirt: "#09515E",
-    style: "short",
+    fg: "#1B1B1B",
   },
   {
     id: "male-2",
-    label: "Modern",
+    label: "Male avatar 2",
     group: "Male",
+    src: "/avatars/male-2.jpg",
     bg: "#F7F1E8",
-    skin: "#C68E63",
-    hair: "#2D241E",
-    shirt: "#1B1B1B",
-    style: "side",
+    fg: "#1B1B1B",
   },
   {
     id: "male-3",
-    label: "Analyst",
+    label: "Male avatar 3",
     group: "Male",
+    src: "/avatars/male-3.jpg",
     bg: "#ECECE8",
-    skin: "#E5BE9E",
-    hair: "#3B2F26",
-    shirt: "#50483B",
-    style: "glasses",
+    fg: "#1B1B1B",
   },
   {
     id: "female-1",
-    label: "Lead",
+    label: "Female avatar 1",
     group: "Female",
+    src: "/avatars/female-1.jpg",
     bg: "#F7F1E8",
-    skin: "#E2B592",
-    hair: "#1B1B1B",
-    shirt: "#8A683C",
-    style: "bob",
+    fg: "#1B1B1B",
   },
   {
     id: "female-2",
-    label: "Director",
+    label: "Female avatar 2",
     group: "Female",
+    src: "/avatars/female-2.jpg",
     bg: "#E6F2F3",
-    skin: "#C99269",
-    hair: "#2A1F18",
-    shirt: "#09515E",
-    style: "long",
+    fg: "#1B1B1B",
   },
   {
     id: "female-3",
-    label: "Classic",
+    label: "Female avatar 3",
     group: "Female",
+    src: "/avatars/female-3.jpg",
     bg: "#ECECE8",
-    skin: "#EAC6A8",
-    hair: "#4A3728",
-    shirt: "#1B1B1B",
-    style: "bun",
+    fg: "#1B1B1B",
   },
   {
     id: "neutral-1",
-    label: "Initials",
+    label: "Obsidian monogram",
     group: "Neutral",
     bg: "#1B1B1B",
-    skin: "#FFFFFF",
-    hair: "#AA8453",
-    shirt: "#09515E",
-    style: "monogram",
+    fg: "#FFFFFF",
   },
   {
     id: "neutral-2",
-    label: "Teal Badge",
+    label: "Teal monogram",
     group: "Neutral",
     bg: "#09515E",
-    skin: "#FFFFFF",
-    hair: "#AA8453",
-    shirt: "#148587",
-    style: "spark",
+    fg: "#FFFFFF",
+    border: "#AA8453",
   },
 ];
 
@@ -110,8 +92,12 @@ export function getAvatarPreset(
   return AVATAR_PRESETS.find((a) => a.id === id) ?? null;
 }
 
+/**
+ * Strips punctuation (so "Rahul (Manager)" -> "RM", never "R(").
+ */
 export function getInitials(name: string): string {
   const parts = name
+    .replace(/[^a-zA-Z0-9\s]+/g, " ")
     .trim()
     .split(/\s+/)
     .filter(Boolean);

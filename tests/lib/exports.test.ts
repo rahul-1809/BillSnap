@@ -3,6 +3,7 @@ import ExcelJS from "exceljs";
 import {
   buildExportRows,
   generateCsv,
+  generateHtmlReport,
   generateXlsxBuffer,
   generateZipBuffer,
   type ExportSourceExpense,
@@ -174,5 +175,23 @@ describe("exports helpers", () => {
     expect(withoutMissing.includes(Buffer.from("MISSING_FILES.txt"))).toBe(
       false
     );
+  });
+
+  it("generates a self-contained HTML report with clickable Bill File links and escaped HTML", () => {
+    const rows = buildExportRows(sampleExpenses);
+    const html = generateHtmlReport(rows, {
+      baseUrl: "https://billsnap-web-production.up.railway.app",
+      rangeLabel: "Dec 2026",
+    });
+
+    expect(html).toContain("<!DOCTYPE html>");
+    expect(html).toContain("BillSnap Expense Report");
+    expect(html).toContain(
+      'href="https://billsnap-web-production.up.railway.app/api/expenses/11111111-1111-4111-8111-111111111111/file"'
+    );
+    expect(html).toContain("Open bill");
+    // Escapes raw quotes/special chars
+    expect(html).toContain("&quot;Spice&quot;");
+    expect(html).toContain("Spend by Category");
   });
 });

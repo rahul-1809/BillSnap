@@ -11,7 +11,6 @@ import {
   Table,
   ChartBar,
   UsersThree,
-  User as UserIcon,
   DotsThree,
   X,
 } from "@phosphor-icons/react";
@@ -321,19 +320,6 @@ export function NavShell({ user, activeHref, children }: NavShellProps) {
                   </Link>
                 );
               })}
-              <Link
-                href="/profile"
-                onClick={() => setMoreOpen(false)}
-                className={[
-                  "flex items-center gap-3 min-h-[48px] rounded-[var(--radius-md)] px-3 text-base font-medium transition-colors",
-                  activePath === "/profile"
-                    ? "bg-[var(--color-surface-muted)] text-[var(--color-primary)]"
-                    : "text-[var(--color-text)] hover:bg-[var(--color-surface-muted)]",
-                ].join(" ")}
-              >
-                <UserIcon size={20} aria-hidden="true" />
-                Profile &amp; Sign out
-              </Link>
             </div>
           </div>
         </div>

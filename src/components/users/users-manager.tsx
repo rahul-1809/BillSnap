@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   User,
   Briefcase,
+  CaretDown,
 } from "@phosphor-icons/react";
 import type { UserRole } from "@/db/schema";
 import { Card } from "@/components/ui/card";
@@ -76,6 +77,8 @@ export function UsersManager({
   const [nameError, setNameError] = React.useState<string | undefined>();
   const [emailError, setEmailError] = React.useState<string | undefined>();
   const [role, setRole] = React.useState<UserRole>("ASSISTANT");
+  const [roleOpen, setRoleOpen] = React.useState(false);
+  const roleDropdownRef = React.useRef<HTMLDivElement>(null);
   const [submitting, setSubmitting] = React.useState(false);
   const [busyUserId, setBusyUserId] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -96,6 +99,52 @@ export function UsersManager({
       errorRef.current.focus();
     }
   }, [error]);
+
+  React.useEffect(() => {
+    if (!roleOpen) return;
+    function onDocClick(e: MouseEvent) {
+      if (
+        roleDropdownRef.current &&
+        !roleDropdownRef.current.contains(e.target as Node)
+      ) {
+        setRoleOpen(false);
+      }
+    }
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setRoleOpen(false);
+    }
+    document.addEventListener("mousedown", onDocClick);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [roleOpen]);
+
+  const roleOptions: Array<{ value: UserRole; label: string; hint: string }> = [
+    {
+      value: "ASSISTANT",
+      label: "Financial Assistant",
+      hint: "Submits bills & reviews Director bills",
+    },
+    {
+      value: "DIRECTOR",
+      label: "Director",
+      hint: "Submits bills, views dashboard & ledger",
+    },
+    ...(!hasActiveManager
+      ? [
+          {
+            value: "MANAGER" as UserRole,
+            label: "Financial Manager",
+            hint: "Full access, approvals & team management",
+          },
+        ]
+      : []),
+  ];
+
+  const selectedRoleLabel =
+    roleOptions.find((o) => o.value === role)?.label ?? "Financial Assistant";
 
   async function refreshUsers() {
     const res = await fetch("/api/users", { cache: "no-store" });
@@ -352,9 +401,9 @@ export function UsersManager({
               placeholder="asha@company.com"
             />
 
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-1.5" ref={roleDropdownRef}>
               <label
-                htmlFor="invite-role"
+                htmlFor="invite-role-button"
                 className="text-sm font-medium text-[var(--color-text)]"
               >
                 Role
@@ -365,19 +414,76 @@ export function UsersManager({
                   *
                 </span>
               </label>
-              <select
-                id="invite-role"
-                name="role"
-                value={role}
-                onChange={(e) => setRole(e.target.value as UserRole)}
-                className="min-h-[44px] w-full rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-3.5 text-base text-[var(--color-text)] hover:border-[var(--color-primary)]"
-              >
-                <option value="ASSISTANT">Financial Assistant</option>
-                <option value="DIRECTOR">Director</option>
-                {!hasActiveManager ? (
-                  <option value="MANAGER">Financial Manager</option>
+              <div className="relative">
+                <button
+                  id="invite-role-button"
+                  type="button"
+                  aria-haspopup="listbox"
+                  aria-expanded={roleOpen}
+                  onClick={() => setRoleOpen((prev) => !prev)}
+                  className={[
+                    "min-h-[44px] w-full flex items-center justify-between gap-2 rounded-[var(--radius-md)] border bg-[var(--color-surface)] px-3.5 text-base text-[var(--color-text)] transition-colors cursor-pointer",
+                    roleOpen
+                      ? "border-[var(--color-primary)] ring-2 ring-[var(--color-ring)]/20"
+                      : "border-[var(--color-border-strong)] hover:border-[var(--color-primary)]",
+                  ].join(" ")}
+                >
+                  <span className="truncate">{selectedRoleLabel}</span>
+                  <CaretDown
+                    size={16}
+                    aria-hidden="true"
+                    className={`shrink-0 text-[var(--color-text-muted)] transition-transform ${
+                      roleOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                {roleOpen ? (
+                  <ul
+                    role="listbox"
+                    aria-label="Select role"
+                    className="absolute left-0 right-0 top-[calc(100%+6px)] z-40 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1.5 shadow-[0_12px_32px_rgba(27,27,27,0.12)] flex flex-col gap-1"
+                  >
+                    {roleOptions.map((option) => {
+                      const active = option.value === role;
+                      return (
+                        <li key={option.value} role="option" aria-selected={active}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRole(option.value);
+                              setRoleOpen(false);
+                            }}
+                            className={[
+                              "w-full min-h-[48px] flex items-center justify-between gap-3 rounded-[var(--radius-sm)] px-3 py-2 text-left transition-colors cursor-pointer",
+                              active
+                                ? "bg-[var(--color-surface-muted)] text-[var(--color-primary)]"
+                                : "text-[var(--color-text)] hover:bg-[var(--color-surface-muted)]/60",
+                            ].join(" ")}
+                          >
+                            <span className="flex flex-col min-w-0">
+                              <span className="text-sm font-medium">
+                                {option.label}
+                              </span>
+                              <span className="text-xs text-[var(--color-text-muted)]">
+                                {option.hint}
+                              </span>
+                            </span>
+                            {active ? (
+                              <Check
+                                size={16}
+                                weight="bold"
+                                className="shrink-0 text-[var(--color-teal)]"
+                                aria-hidden="true"
+                              />
+                            ) : null}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 ) : null}
-              </select>
+              </div>
             </div>
           </div>
 
