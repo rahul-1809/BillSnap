@@ -40,7 +40,15 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
   const [emailError, setEmailError] = React.useState<string | undefined>();
   const [passwordError, setPasswordError] = React.useState<string | undefined>();
   const [submitting, setSubmitting] = React.useState(false);
+  const [googleSubmitting, setGoogleSubmitting] = React.useState(false);
   const errorRef = React.useRef<HTMLDivElement>(null);
+
+  // Prefetch post-login routes while user types credentials
+  React.useEffect(() => {
+    router.prefetch("/dashboard");
+    router.prefetch("/review");
+    router.prefetch("/submit");
+  }, [router]);
 
   React.useEffect(() => {
     if (error && errorRef.current) {
@@ -86,20 +94,21 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
             "Incorrect email or password, or your account has not been activated yet."
           );
         }
+        setSubmitting(false);
         return;
       }
 
-      router.push("/");
-      router.refresh();
+      // Single direct navigation (avoids double router.push + router.refresh RSC round-trip)
+      window.location.assign("/");
     } catch {
       setError("Could not reach the server. Please try again.");
-    } finally {
       setSubmitting(false);
     }
   }
 
   async function handleGoogleSignIn() {
     setError(null);
+    setGoogleSubmitting(true);
     await signIn("google", { callbackUrl: "/" });
   }
 
@@ -198,10 +207,11 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
             variant="secondary"
             size="lg"
             fullWidth
+            disabled={googleSubmitting || submitting}
             onClick={handleGoogleSignIn}
           >
             <GoogleLogo size={18} weight="bold" aria-hidden="true" />
-            Continue with Google
+            {googleSubmitting ? "Redirecting to Google…" : "Continue with Google"}
           </Button>
         </>
       ) : null}

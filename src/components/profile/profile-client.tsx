@@ -53,6 +53,16 @@ export function ProfileClient({ initialProfile }: { initialProfile: ProfileData 
     null
   );
   const [passwordError, setPasswordError] = React.useState<string | null>(null);
+  const [signingOut, setSigningOut] = React.useState(false);
+
+  async function handleSignOut() {
+    setSigningOut(true);
+    try {
+      await signOut({ redirect: false });
+    } finally {
+      window.location.replace("/login");
+    }
+  }
 
   async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();
@@ -314,11 +324,12 @@ export function ProfileClient({ initialProfile }: { initialProfile: ProfileData 
         <Button
           type="button"
           variant="secondary"
-          onClick={() => signOut({ callbackUrl: "/login" })}
+          disabled={signingOut}
+          onClick={() => void handleSignOut()}
           className="border-[var(--color-danger)]/50 text-[var(--color-danger)] hover:bg-[var(--color-danger-bg)] hover:border-[var(--color-danger)]"
         >
           <SignOut size={18} aria-hidden="true" />
-          Sign out
+          {signingOut ? "Signing out…" : "Sign out"}
         </Button>
       </Card>
     </div>
