@@ -97,9 +97,12 @@ describe("exports helpers", () => {
     expect(csv).toContain(",1245.5,");
   });
 
-  it("generates a valid .xlsx buffer containing expected headers and rows", async () => {
+  it("generates a valid .xlsx buffer with clickable Bill File links and Money Flow sheet", async () => {
     const rows = buildExportRows(sampleExpenses);
-    const buffer = await generateXlsxBuffer(rows);
+    const buffer = await generateXlsxBuffer(rows, {
+      baseUrl: "https://billsnap-web-production.up.railway.app",
+      rangeLabel: "Dec 2026",
+    });
 
     expect(Buffer.isBuffer(buffer)).toBe(true);
     expect(buffer.length).toBeGreaterThan(0);
@@ -127,8 +130,30 @@ describe("exports helpers", () => {
     expect(sheet!.getRow(2).getCell(1).value).toBe("2026-12-05");
     expect(sheet!.getRow(2).getCell(2).value).toBe('Grand "Spice", Goa');
     expect(sheet!.getRow(2).getCell(4).value).toBe(1245.5);
-    expect(sheet!.getRow(2).getCell(11).value).toBe(rows[0].billFileName);
+    expect(sheet!.getRow(2).getCell(11).value).toEqual({
+      text: rows[0].billFileName,
+      hyperlink:
+        "https://billsnap-web-production.up.railway.app/api/expenses/11111111-1111-4111-8111-111111111111/file",
+    });
     expect(sheet!.getRow(4).getCell(11).value).toBe("");
+
+    // Money Flow summary/visuals sheet
+    const flowSheet = workbook.getWorksheet("Money Flow");
+    expect(flowSheet).toBeDefined();
+    expect(flowSheet!.getCell("A1").value).toContain("Money Flow");
+    expect(flowSheet!.getCell("A4").value).toBeCloseTo(1995.5, 2);
+    expect(flowSheet!.getCell("B4").value).toBe(3);
+
+    // Relative links when inside ZIP bundle
+    const zipXlsx = await generateXlsxBuffer(rows, {
+      useRelativeFileLinks: true,
+    });
+    const zipWb = new ExcelJS.Workbook();
+    await zipWb.xlsx.load(zipXlsx as unknown as Parameters<typeof zipWb.xlsx.load>[0]);
+    expect(zipWb.getWorksheet("Expenses")!.getRow(2).getCell(11).value).toEqual({
+      text: rows[0].billFileName,
+      hyperlink: `bills/${rows[0].billFileName}`,
+    });
   });
 
   it("includes MISSING_FILES.txt in ZIP archive when missingFiles is non-empty", async () => {

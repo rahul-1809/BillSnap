@@ -45,6 +45,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             name: users.name,
             email: users.email,
             role: users.role,
+            avatar: users.avatar,
             passwordHash: users.passwordHash,
             isActive: users.isActive,
           })
@@ -66,6 +67,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           name: user.name,
           email: user.email,
           role: user.role,
+          avatar: user.avatar,
         };
       },
     }),
@@ -118,6 +120,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.role = user.role;
         token.name = user.name;
         token.email = user.email;
+        token.avatar = user.avatar ?? null;
         token.isActive = true;
         return token;
       }
@@ -130,6 +133,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
               name: users.name,
               email: users.email,
               role: users.role,
+              avatar: users.avatar,
               isActive: users.isActive,
             })
             .from(users)
@@ -141,6 +145,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
               ...token,
               id: undefined,
               role: undefined,
+              avatar: null,
               isActive: false,
             };
           }
@@ -148,6 +153,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           token.name = dbUser.name;
           token.email = dbUser.email;
           token.role = dbUser.role;
+          token.avatar = dbUser.avatar ?? null;
           token.isActive = true;
         } catch (err) {
           console.error("[auth] jwt user verification failed:", err);
@@ -183,6 +189,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (typeof token.email === "string") {
           session.user.email = token.email;
         }
+        session.user.avatar = token.avatar ?? null;
       }
       return session;
     },

@@ -62,6 +62,7 @@ export const users = pgTable(
       withTimezone: true,
     }),
     googleId: text("google_id"),
+    avatar: text("avatar"),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()

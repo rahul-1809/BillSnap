@@ -15,6 +15,7 @@ import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatInr } from "@/lib/money";
+import { useLiveRefresh } from "@/hooks/use-live-refresh";
 
 export interface LedgerItem {
   id: string;
@@ -90,6 +91,13 @@ export function LedgerClient({
 
   const hasFilters = Boolean(status || category || from || to || q.trim());
 
+  const [refreshTick, setRefreshTick] = React.useState(0);
+  useLiveRefresh({
+    intervalMs: 20_000,
+    refreshRouter: false,
+    onRefresh: () => setRefreshTick((t) => t + 1),
+  });
+
   React.useEffect(() => {
     const filtersKey = `${status}|${category}|${from}|${to}|${q.trim()}`;
     if (isFirstRender.current) {
@@ -108,7 +116,7 @@ export function LedgerClient({
 
     const controller = new AbortController();
     const timer = setTimeout(async () => {
-      setLoading(true);
+      if (refreshTick === 0 || filtersChanged) setLoading(true);
       setError(null);
       try {
         const params = new URLSearchParams();
@@ -122,6 +130,7 @@ export function LedgerClient({
 
         const res = await fetch(`/api/ledger?${params.toString()}`, {
           signal: controller.signal,
+          cache: "no-store",
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
@@ -146,7 +155,17 @@ export function LedgerClient({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [status, category, from, to, q, page, isManager, initialPagination.limit]);
+  }, [
+    status,
+    category,
+    from,
+    to,
+    q,
+    page,
+    refreshTick,
+    isManager,
+    initialPagination.limit,
+  ]);
 
   function clearFilters() {
     setStatus("");

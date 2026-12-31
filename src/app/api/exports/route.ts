@@ -98,10 +98,25 @@ export async function GET(request: NextRequest) {
     const slug = buildFileSlug(fromParam, toParam);
     const dataFileName = `billsnap-expenses-${slug}.${formatParam}`;
 
+    const requestOrigin =
+      process.env.AUTH_URL?.replace(/\/+$/, "") || new URL(request.url).origin;
+    const rangeLabel =
+      fromParam && toParam
+        ? `${fromParam} to ${toParam}`
+        : fromParam
+          ? `From ${fromParam}`
+          : toParam
+            ? `Up to ${toParam}`
+            : "All dates";
+
     const dataBuffer =
       formatParam === "csv"
         ? Buffer.from(generateCsv(exportRows), "utf8")
-        : await generateXlsxBuffer(exportRows);
+        : await generateXlsxBuffer(exportRows, {
+            baseUrl: requestOrigin,
+            useRelativeFileLinks: includeFiles,
+            rangeLabel,
+          });
 
     if (includeFiles) {
       const billFiles: ZipBillFile[] = [];

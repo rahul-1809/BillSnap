@@ -4,7 +4,6 @@ import * as React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { signOut } from "next-auth/react";
 import {
   Camera,
   Receipt,
@@ -12,11 +11,13 @@ import {
   Table,
   ChartBar,
   UsersThree,
-  SignOut,
+  User as UserIcon,
   DotsThree,
   X,
 } from "@phosphor-icons/react";
 import type { UserRole } from "@/db/schema";
+import { Avatar } from "@/components/ui/avatar";
+import { useLiveRefresh } from "@/hooks/use-live-refresh";
 
 interface NavItem {
   href: string;
@@ -69,6 +70,7 @@ export interface NavShellProps {
     name: string;
     email: string;
     role: UserRole;
+    avatar?: string | null;
   };
   activeHref?: string;
   children: React.ReactNode;
@@ -78,6 +80,9 @@ export function NavShell({ user, activeHref, children }: NavShellProps) {
   const pathname = usePathname();
   const activePath = activeHref ?? pathname;
   const [moreOpen, setMoreOpen] = React.useState(false);
+
+  // Keep Server Component views (/review, /bills, /users, etc.) live without manual reloads
+  useLiveRefresh({ intervalMs: 25_000, refreshRouter: true });
 
   const visibleItems = NAV_ITEMS.filter((item) =>
     item.roles.includes(user.role)
@@ -166,23 +171,26 @@ export function NavShell({ user, activeHref, children }: NavShellProps) {
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
-            <div className="hidden lg:flex flex-col items-end leading-tight">
-              <span className="text-sm font-medium text-[var(--color-text)]">
-                {user.name}
-              </span>
-              <span className="text-xs text-[var(--color-text-muted)] capitalize">
-                {user.role.toLowerCase()}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => signOut({ callbackUrl: "/login" })}
-              aria-label="Sign out"
-              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] text-sm font-medium text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-muted)] transition-colors cursor-pointer"
+            <Link
+              href="/profile"
+              aria-label="Open profile"
+              className={[
+                "inline-flex items-center gap-2.5 min-h-[44px] rounded-[var(--radius-full)] border px-2 py-1 pr-3 transition-colors",
+                activePath === "/profile"
+                  ? "border-[var(--color-primary)] bg-[var(--color-surface-muted)]"
+                  : "border-[var(--color-border)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-muted)]",
+              ].join(" ")}
             >
-              <SignOut size={18} weight="regular" aria-hidden="true" />
-              <span className="hidden sm:inline">Sign out</span>
-            </button>
+              <Avatar name={user.name} avatarId={user.avatar} size={32} />
+              <span className="hidden sm:flex flex-col items-start leading-tight">
+                <span className="text-sm font-medium text-[var(--color-text)] max-w-[140px] truncate">
+                  {user.name}
+                </span>
+                <span className="text-[11px] text-[var(--color-text-muted)] capitalize">
+                  {user.role.toLowerCase()}
+                </span>
+              </span>
+            </Link>
           </div>
         </div>
       </header>
@@ -313,17 +321,19 @@ export function NavShell({ user, activeHref, children }: NavShellProps) {
                   </Link>
                 );
               })}
-              <button
-                type="button"
-                onClick={() => {
-                  setMoreOpen(false);
-                  signOut({ callbackUrl: "/login" });
-                }}
-                className="flex items-center gap-3 min-h-[48px] rounded-[var(--radius-md)] px-3 text-base font-medium text-[var(--color-danger)] hover:bg-[var(--color-danger-bg)] transition-colors text-left cursor-pointer mt-1"
+              <Link
+                href="/profile"
+                onClick={() => setMoreOpen(false)}
+                className={[
+                  "flex items-center gap-3 min-h-[48px] rounded-[var(--radius-md)] px-3 text-base font-medium transition-colors",
+                  activePath === "/profile"
+                    ? "bg-[var(--color-surface-muted)] text-[var(--color-primary)]"
+                    : "text-[var(--color-text)] hover:bg-[var(--color-surface-muted)]",
+                ].join(" ")}
               >
-                <SignOut size={20} weight="regular" aria-hidden="true" />
-                Sign out
-              </button>
+                <UserIcon size={20} aria-hidden="true" />
+                Profile &amp; Sign out
+              </Link>
             </div>
           </div>
         </div>

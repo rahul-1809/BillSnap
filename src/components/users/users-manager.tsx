@@ -374,10 +374,9 @@ export function UsersManager({
               >
                 <option value="ASSISTANT">Financial Assistant</option>
                 <option value="DIRECTOR">Director</option>
-                <option value="MANAGER" disabled={hasActiveManager}>
-                  Financial Manager
-                  {hasActiveManager ? " (already active)" : ""}
-                </option>
+                {!hasActiveManager ? (
+                  <option value="MANAGER">Financial Manager</option>
+                ) : null}
               </select>
             </div>
           </div>

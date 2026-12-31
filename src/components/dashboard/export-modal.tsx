@@ -127,16 +127,16 @@ export function ExportModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full sm:max-w-md rounded-t-[var(--radius-lg)] sm:rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 sm:p-6 shadow-[0_12px_40px_rgba(27,27,27,0.14)] safe-bottom">
-        <div className="flex items-center justify-between gap-3 mb-5">
-          <div>
+      <div className="w-full sm:max-w-lg rounded-t-[var(--radius-lg)] sm:rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-6 sm:p-7 pb-8 sm:pb-7 shadow-[0_12px_40px_rgba(27,27,27,0.14)] safe-bottom">
+        <div className="flex items-start justify-between gap-4 mb-6">
+          <div className="flex flex-col gap-1">
             <h2
               id="export-modal-title"
-              className="font-serif text-xl text-[var(--color-primary)]"
+              className="font-serif text-2xl leading-tight text-[var(--color-primary)]"
             >
               Export Approved Spend
             </h2>
-            <p className="text-xs text-[var(--color-text-muted)]">
+            <p className="text-sm text-[var(--color-text-muted)]">
               Filtered by bill date · Approved records only
             </p>
           </div>
@@ -150,12 +150,12 @@ export function ExportModal({
           </button>
         </div>
 
-        <form onSubmit={handleDownload} className="flex flex-col gap-4">
-          <div className="grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1">
+        <form onSubmit={handleDownload} className="flex flex-col gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="flex flex-col gap-1.5">
               <label
                 htmlFor="export-from"
-                className="text-xs font-medium text-[var(--color-text-muted)]"
+                className="text-sm font-medium text-[var(--color-text)]"
               >
                 From
               </label>
@@ -164,13 +164,13 @@ export function ExportModal({
                 type="date"
                 value={from}
                 onChange={(e) => setFrom(e.target.value)}
-                className="min-h-[44px] w-full rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-3 text-sm text-[var(--color-text)]"
+                className="min-h-[46px] w-full rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-3.5 text-sm text-[var(--color-text)]"
               />
             </div>
-            <div className="flex flex-col gap-1">
+            <div className="flex flex-col gap-1.5">
               <label
                 htmlFor="export-to"
-                className="text-xs font-medium text-[var(--color-text-muted)]"
+                className="text-sm font-medium text-[var(--color-text)]"
               >
                 To
               </label>
@@ -179,16 +179,16 @@ export function ExportModal({
                 type="date"
                 value={to}
                 onChange={(e) => setTo(e.target.value)}
-                className="min-h-[44px] w-full rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-3 text-sm text-[var(--color-text)]"
+                className="min-h-[46px] w-full rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-3.5 text-sm text-[var(--color-text)]"
               />
             </div>
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-[var(--color-text-muted)]">
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-medium text-[var(--color-text)]">
               Format
             </span>
-            <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Export format">
+            <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Export format">
               {(
                 [
                   { id: "xlsx", label: "Excel (.xlsx)", Icon: FileXls },
@@ -258,7 +258,7 @@ export function ExportModal({
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-2 pt-1">
+          <div className="flex items-center justify-end gap-3 pt-4 mt-1 border-t border-[var(--color-border)]">
             <Button type="button" variant="secondary" onClick={onClose}>
               Cancel
             </Button>

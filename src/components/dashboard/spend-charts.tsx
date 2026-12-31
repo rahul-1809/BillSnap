@@ -30,6 +30,7 @@ import {
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ExportModal } from "@/components/dashboard/export-modal";
+import { useLiveRefresh } from "@/hooks/use-live-refresh";
 import { formatInr } from "@/lib/money";
 import type { DashboardMetrics } from "@/lib/dashboard";
 import type { UserRole } from "@/db/schema";
@@ -138,16 +139,22 @@ export function SpendCharts({
   }, [customOpen]);
 
   const fetchMetrics = React.useCallback(
-    async (nextFrom: string | null, nextTo: string | null) => {
+    async (
+      nextFrom: string | null,
+      nextTo: string | null,
+      options?: { bypassCache?: boolean; silent?: boolean }
+    ) => {
       const cacheKey = `${nextFrom ?? ""}|${nextTo ?? ""}`;
-      const cached = metricsCacheRef.current.get(cacheKey);
-      if (cached) {
-        setError(null);
-        setMetrics(cached);
-        return;
+      if (!options?.bypassCache) {
+        const cached = metricsCacheRef.current.get(cacheKey);
+        if (cached) {
+          setError(null);
+          setMetrics(cached);
+          return;
+        }
       }
 
-      setLoading(true);
+      if (!options?.silent) setLoading(true);
       setError(null);
       try {
         const params = new URLSearchParams();
@@ -159,20 +166,36 @@ export function SpendCharts({
         });
         const data = await res.json();
         if (!res.ok) {
-          setError(data?.error || "Could not load dashboard metrics.");
+          if (!options?.silent) {
+            setError(data?.error || "Could not load dashboard metrics.");
+          }
           return;
         }
         const nextMetrics = data as DashboardMetrics;
         metricsCacheRef.current.set(cacheKey, nextMetrics);
         setMetrics(nextMetrics);
       } catch {
-        setError("Network error while loading dashboard metrics.");
+        if (!options?.silent) {
+          setError("Network error while loading dashboard metrics.");
+        }
       } finally {
-        setLoading(false);
+        if (!options?.silent) setLoading(false);
       }
     },
     []
   );
+
+  // Auto-refresh live data on tab focus, PWA resume, reconnect, and every 20s while visible
+  useLiveRefresh({
+    intervalMs: 20_000,
+    refreshRouter: false,
+    onRefresh: () => {
+      void fetchMetrics(from || null, to || null, {
+        bypassCache: true,
+        silent: true,
+      });
+    },
+  });
 
   function handlePreset(nextPreset: "this-month" | "last-3-months" | "all") {
     setCustomOpen(false);

@@ -20,6 +20,7 @@ export interface ExportSourceExpense {
 }
 
 export interface ExportRow {
+  expenseId: string;
   billDate: string;
   vendorName: string;
   category: string;
@@ -32,6 +33,15 @@ export interface ExportRow {
   reviewedAt: string;
   billFileName: string;
   fileKey: string | null;
+}
+
+export interface GenerateXlsxOptions {
+  /** Base app URL for standalone Excel hyperlinks (e.g. https://billsnap-web-production.up.railway.app). */
+  baseUrl?: string;
+  /** When bundling inside a ZIP with `bills/`, use relative links (`bills/<name>`). */
+  useRelativeFileLinks?: boolean;
+  /** Optional date range label shown on the Money Flow sheet. */
+  rangeLabel?: string;
 }
 
 const EXPORT_HEADERS = [
@@ -114,6 +124,7 @@ export function buildExportRows(expenses: ExportSourceExpense[]): ExportRow[] {
       : "";
 
     return {
+      expenseId: expense.id,
       billDate: expense.billDate ?? "",
       vendorName: expense.vendorName ?? "",
       category: expense.category,
@@ -175,7 +186,16 @@ export function generateCsv(rows: ExportRow[]): string {
   return [headerLine, ...dataLines].join("\r\n");
 }
 
-export async function generateXlsxBuffer(rows: ExportRow[]): Promise<Buffer> {
+function buildVisualBar(ratio: number, width = 18): string {
+  const clamped = Math.max(0, Math.min(1, ratio));
+  const filled = clamped > 0 ? Math.max(1, Math.round(clamped * width)) : 0;
+  return "█".repeat(filled) + "░".repeat(Math.max(0, width - filled));
+}
+
+export async function generateXlsxBuffer(
+  rows: ExportRow[],
+  options: GenerateXlsxOptions = {}
+): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "BillSnap";
   workbook.created = new Date();
@@ -195,7 +215,7 @@ export async function generateXlsxBuffer(rows: ExportRow[]): Promise<Buffer> {
     { header: EXPORT_HEADERS[7], key: "submittedBy", width: 20 },
     { header: EXPORT_HEADERS[8], key: "reviewedBy", width: 20 },
     { header: EXPORT_HEADERS[9], key: "reviewedAt", width: 24 },
-    { header: EXPORT_HEADERS[10], key: "billFileName", width: 30 },
+    { header: EXPORT_HEADERS[10], key: "billFileName", width: 34 },
   ];
 
   const headerRow = sheet.getRow(1);
@@ -213,6 +233,8 @@ export async function generateXlsxBuffer(rows: ExportRow[]): Promise<Buffer> {
     };
   });
 
+  const cleanBaseUrl = (options.baseUrl ?? "").replace(/\/+$/, "");
+
   for (const row of rows) {
     const added = sheet.addRow({
       billDate: row.billDate,
@@ -228,18 +250,223 @@ export async function generateXlsxBuffer(rows: ExportRow[]): Promise<Buffer> {
       billFileName: row.billFileName,
     });
     added.alignment = { vertical: "middle", wrapText: false };
-    added.getCell("amountInr").numFmt = '₹#,##0.00';
+    added.getCell("amountInr").numFmt = "₹#,##0.00";
+
+    if (row.billFileName) {
+      const targetHref = options.useRelativeFileLinks
+        ? `bills/${row.billFileName}`
+        : cleanBaseUrl
+          ? `${cleanBaseUrl}/api/expenses/${row.expenseId}/file`
+          : `/api/expenses/${row.expenseId}/file`;
+
+      const fileCell = added.getCell("billFileName");
+      fileCell.value = {
+        text: row.billFileName,
+        hyperlink: targetHref,
+        tooltip: options.useRelativeFileLinks
+          ? `Open bills/${row.billFileName}`
+          : "Open bill file in BillSnap",
+      };
+      fileCell.font = {
+        color: { argb: "FF09515E" },
+        underline: true,
+      };
+    }
   }
 
   // Auto-width adjustment based on cell content, clamped to readable bounds
   sheet.columns.forEach((column) => {
     let maxLen = typeof column.header === "string" ? column.header.length : 10;
     column.eachCell?.({ includeEmpty: false }, (cell) => {
-      const len = cell.value == null ? 0 : String(cell.value).length;
-      if (len > maxLen) maxLen = len;
+      const val = cell.value;
+      const str =
+        val && typeof val === "object" && "text" in val
+          ? String(val.text)
+          : val == null
+            ? ""
+            : String(val);
+      if (str.length > maxLen) maxLen = str.length;
     });
-    column.width = Math.min(45, Math.max(12, maxLen + 3));
+    column.width = Math.min(48, Math.max(12, maxLen + 3));
   });
+
+  // --- Sheet 2: Money Flow Summary & Visual Bars ---
+  const flow = workbook.addWorksheet("Money Flow", {
+    views: [{ showGridLines: false }],
+  });
+  flow.columns = [
+    { width: 28 },
+    { width: 18 },
+    { width: 12 },
+    { width: 24 },
+  ];
+
+  const totalInr = rows.reduce(
+    (sum, r) => sum + (Number.isFinite(r.amountInr) ? r.amountInr : 0),
+    0
+  );
+  const billCount = rows.length;
+  const avgInr = billCount > 0 ? totalInr / billCount : 0;
+
+  flow.mergeCells("A1:D1");
+  const titleCell = flow.getCell("A1");
+  titleCell.value = `BillSnap — Money Flow${options.rangeLabel ? ` (${options.rangeLabel})` : ""}`;
+  titleCell.font = { bold: true, size: 15, color: { argb: "FFFFFFFF" } };
+  titleCell.fill = {
+    type: "pattern",
+    pattern: "solid",
+    fgColor: { argb: "FF1B1B1B" },
+  };
+  titleCell.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+  flow.getRow(1).height = 32;
+
+  flow.getRow(3).values = [
+    "Total Approved Spend",
+    "Approved Bills",
+    "Avg. Bill Size",
+    "Date Range",
+  ];
+  flow.getRow(3).font = { bold: true, size: 10, color: { argb: "FF575856" } };
+  flow.getRow(4).values = [
+    totalInr,
+    billCount,
+    avgInr,
+    options.rangeLabel || "All dates",
+  ];
+  flow.getRow(4).height = 24;
+  flow.getCell("A4").numFmt = "₹#,##0.00";
+  flow.getCell("C4").numFmt = "₹#,##0.00";
+  flow.getRow(4).font = { bold: true, size: 13, color: { argb: "FF09515E" } };
+  flow.getRow(4).eachCell((cell) => {
+    cell.fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FFF7F7F5" },
+    };
+    cell.border = {
+      bottom: { style: "thin", color: { argb: "FFAA8453" } },
+    };
+  });
+
+  let cursorRow = 6;
+  const writeSection = (
+    heading: string,
+    labelHeader: string,
+    entries: Array<{ label: string; amount: number; count: number }>,
+    barColorArgb: string
+  ) => {
+    flow.getCell(`A${cursorRow}`).value = heading;
+    flow.getCell(`A${cursorRow}`).font = {
+      bold: true,
+      size: 12,
+      color: { argb: "FF1B1B1B" },
+    };
+    cursorRow += 1;
+
+    const hdr = flow.getRow(cursorRow);
+    hdr.values = [labelHeader, "Spend (INR)", "Share", "Visual Distribution"];
+    hdr.font = { bold: true, size: 10, color: { argb: "FFFFFFFF" } };
+    hdr.fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FF1B1B1B" },
+    };
+    hdr.height = 20;
+    cursorRow += 1;
+
+    const maxAmount = entries.reduce((m, e) => Math.max(m, e.amount), 0);
+    if (entries.length === 0) {
+      flow.getCell(`A${cursorRow}`).value =
+        "No approved expenses in this range";
+      flow.getCell(`A${cursorRow}`).font = {
+        italic: true,
+        color: { argb: "FF575856" },
+      };
+      cursorRow += 2;
+      return;
+    }
+
+    for (const entry of entries) {
+      const share = totalInr > 0 ? entry.amount / totalInr : 0;
+      const ratioToMax = maxAmount > 0 ? entry.amount / maxAmount : 0;
+      const r = flow.getRow(cursorRow);
+      r.values = [
+        `${entry.label} (${entry.count})`,
+        entry.amount,
+        share,
+        buildVisualBar(ratioToMax),
+      ];
+      r.getCell(2).numFmt = "₹#,##0.00";
+      r.getCell(3).numFmt = "0.0%";
+      r.getCell(4).font = {
+        name: "Courier New",
+        size: 10,
+        color: { argb: barColorArgb },
+      };
+      r.eachCell((cell) => {
+        cell.border = {
+          bottom: { style: "hair", color: { argb: "FFEAEAEA" } },
+        };
+      });
+      cursorRow += 1;
+    }
+
+    cursorRow += 1;
+  };
+
+  const categoryMap = new Map<string, { amount: number; count: number }>();
+  const monthMap = new Map<string, { amount: number; count: number }>();
+  const vendorMap = new Map<string, { amount: number; count: number }>();
+
+  for (const row of rows) {
+    const cat = row.category.trim() || "Uncategorized";
+    const c = categoryMap.get(cat) ?? { amount: 0, count: 0 };
+    c.amount += row.amountInr;
+    c.count += 1;
+    categoryMap.set(cat, c);
+
+    if (row.billDate && /^\d{4}-\d{2}/.test(row.billDate)) {
+      const mKey = row.billDate.slice(0, 7);
+      const m = monthMap.get(mKey) ?? { amount: 0, count: 0 };
+      m.amount += row.amountInr;
+      m.count += 1;
+      monthMap.set(mKey, m);
+    }
+
+    const vendor = row.vendorName.trim() || "Unspecified / Cash";
+    const v = vendorMap.get(vendor) ?? { amount: 0, count: 0 };
+    v.amount += row.amountInr;
+    v.count += 1;
+    vendorMap.set(vendor, v);
+  }
+
+  writeSection(
+    "Spend by Category",
+    "Category",
+    Array.from(categoryMap.entries())
+      .map(([label, d]) => ({ label, amount: d.amount, count: d.count }))
+      .sort((a, b) => b.amount - a.amount),
+    "FF09515E"
+  );
+
+  writeSection(
+    "Monthly Spend Trend",
+    "Month",
+    Array.from(monthMap.entries())
+      .map(([label, d]) => ({ label, amount: d.amount, count: d.count }))
+      .sort((a, b) => a.label.localeCompare(b.label)),
+    "FF148587"
+  );
+
+  writeSection(
+    "Top Vendors",
+    "Vendor",
+    Array.from(vendorMap.entries())
+      .map(([label, d]) => ({ label, amount: d.amount, count: d.count }))
+      .sort((a, b) => b.amount - a.amount)
+      .slice(0, 10),
+    "FFAA8453"
+  );
 
   const arrayBuffer = await workbook.xlsx.writeBuffer();
   return Buffer.from(arrayBuffer);
