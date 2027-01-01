@@ -53,10 +53,20 @@ export default async function BillsPage({
 
   const totalCount = Number(totalResult[0]?.total ?? 0);
 
-  const bills = rows.map((row) => ({
-    ...row,
-    submittedAt: row.submittedAt.toISOString(),
-  }));
+  const bills = rows.map((row) => {
+    const hideDirectorPendingFields =
+      session.user.role === "DIRECTOR" &&
+      row.hasBill &&
+      (row.status === "PENDING" || row.status === "SENT_BACK");
+
+    return {
+      ...row,
+      billDate: hideDirectorPendingFields ? null : row.billDate,
+      vendorName: hideDirectorPendingFields ? null : row.vendorName,
+      amountPaise: hideDirectorPendingFields ? null : row.amountPaise,
+      submittedAt: row.submittedAt.toISOString(),
+    };
+  });
 
   return (
     <NavShell user={session.user}>

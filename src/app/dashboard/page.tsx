@@ -6,20 +6,9 @@ import { expenses } from "@/db/schema";
 import { NavShell } from "@/components/ui/nav-shell";
 import { SpendCharts } from "@/components/dashboard/spend-charts";
 import { computeDashboardMetrics } from "@/lib/dashboard";
+import { getCurrentIstMonthBounds } from "@/lib/date";
 
 export const dynamic = "force-dynamic";
-
-function getCurrentMonthBounds(): { from: string; to: string } {
-  const now = new Date();
-  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-  const end = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)
-  );
-  return {
-    from: start.toISOString().slice(0, 10),
-    to: end.toISOString().slice(0, 10),
-  };
-}
 
 export default async function DashboardPage() {
   const session = await auth();
@@ -31,7 +20,7 @@ export default async function DashboardPage() {
     redirect("/submit");
   }
 
-  const bounds = getCurrentMonthBounds();
+  const bounds = getCurrentIstMonthBounds();
 
   const rows = await db
     .select({

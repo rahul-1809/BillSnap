@@ -24,6 +24,7 @@ export interface ExportRow {
   billDate: string;
   vendorName: string;
   category: string;
+  amountPaise: number;
   amountInr: number;
   amountFormatted: string;
   notes: string;
@@ -128,6 +129,7 @@ export function buildExportRows(expenses: ExportSourceExpense[]): ExportRow[] {
       billDate: expense.billDate ?? "",
       vendorName: expense.vendorName ?? "",
       category: expense.category,
+      amountPaise: paise,
       amountInr: paise / 100,
       amountFormatted: formatInr(paise),
       notes: expense.notes ?? "",
@@ -142,10 +144,11 @@ export function buildExportRows(expenses: ExportSourceExpense[]): ExportRow[] {
 }
 
 /**
- * Neutralizes spreadsheet formula injection on text cells starting with =, +, -, @, tab, or CR.
+ * Neutralizes spreadsheet formula injection on text cells starting with
+ * optional whitespace followed by =, +, -, @, or starting with tab, CR, or LF.
  */
 export function neutralizeCsvFormula(value: string): string {
-  if (/^[=+\-@\t\r]/.test(value)) {
+  if (/^\s*[=+\-@]/.test(value) || /^[\t\r\n]/.test(value)) {
     return `'${value}`;
   }
   return value;
@@ -205,7 +208,7 @@ export function generateHtmlReport(
 ): string {
   const cleanBaseUrl = (options.baseUrl ?? "").replace(/\/+$/, "");
   const totalPaise = rows.reduce(
-    (sum, r) => sum + Math.round((Number.isFinite(r.amountInr) ? r.amountInr : 0) * 100),
+    (sum, r) => sum + (Number.isFinite(r.amountPaise) ? r.amountPaise : 0),
     0
   );
   const avgPaise = rows.length > 0 ? Math.round(totalPaise / rows.length) : 0;
@@ -213,7 +216,10 @@ export function generateHtmlReport(
   const categoryTotals = new Map<string, number>();
   for (const r of rows) {
     const key = r.category.trim() || "Uncategorized";
-    categoryTotals.set(key, (categoryTotals.get(key) ?? 0) + Math.round(r.amountInr * 100));
+    categoryTotals.set(
+      key,
+      (categoryTotals.get(key) ?? 0) + (Number.isFinite(r.amountPaise) ? r.amountPaise : 0)
+    );
   }
   const catList = Array.from(categoryTotals.entries()).sort((a, b) => b[1] - a[1]);
 
@@ -437,12 +443,13 @@ export async function generateXlsxBuffer(
     { width: 24 },
   ];
 
-  const totalInr = rows.reduce(
-    (sum, r) => sum + (Number.isFinite(r.amountInr) ? r.amountInr : 0),
+  const totalPaise = rows.reduce(
+    (sum, r) => sum + (Number.isFinite(r.amountPaise) ? r.amountPaise : 0),
     0
   );
+  const totalInr = totalPaise / 100;
   const billCount = rows.length;
-  const avgInr = billCount > 0 ? totalInr / billCount : 0;
+  const avgInr = billCount > 0 ? Math.round(totalPaise / billCount) / 100 : 0;
 
   flow.mergeCells("A1:D1");
   const titleCell = flow.getCell("A1");
@@ -550,28 +557,29 @@ export async function generateXlsxBuffer(
     cursorRow += 1;
   };
 
-  const categoryMap = new Map<string, { amount: number; count: number }>();
-  const monthMap = new Map<string, { amount: number; count: number }>();
-  const vendorMap = new Map<string, { amount: number; count: number }>();
+  const categoryMap = new Map<string, { paise: number; count: number }>();
+  const monthMap = new Map<string, { paise: number; count: number }>();
+  const vendorMap = new Map<string, { paise: number; count: number }>();
 
   for (const row of rows) {
+    const paise = Number.isFinite(row.amountPaise) ? row.amountPaise : 0;
     const cat = row.category.trim() || "Uncategorized";
-    const c = categoryMap.get(cat) ?? { amount: 0, count: 0 };
-    c.amount += row.amountInr;
+    const c = categoryMap.get(cat) ?? { paise: 0, count: 0 };
+    c.paise += paise;
     c.count += 1;
     categoryMap.set(cat, c);
 
     if (row.billDate && /^\d{4}-\d{2}/.test(row.billDate)) {
       const mKey = row.billDate.slice(0, 7);
-      const m = monthMap.get(mKey) ?? { amount: 0, count: 0 };
-      m.amount += row.amountInr;
+      const m = monthMap.get(mKey) ?? { paise: 0, count: 0 };
+      m.paise += paise;
       m.count += 1;
       monthMap.set(mKey, m);
     }
 
     const vendor = row.vendorName.trim() || "Unspecified / Cash";
-    const v = vendorMap.get(vendor) ?? { amount: 0, count: 0 };
-    v.amount += row.amountInr;
+    const v = vendorMap.get(vendor) ?? { paise: 0, count: 0 };
+    v.paise += paise;
     v.count += 1;
     vendorMap.set(vendor, v);
   }
@@ -580,7 +588,7 @@ export async function generateXlsxBuffer(
     "Spend by Category",
     "Category",
     Array.from(categoryMap.entries())
-      .map(([label, d]) => ({ label, amount: d.amount, count: d.count }))
+      .map(([label, d]) => ({ label, amount: d.paise / 100, count: d.count }))
       .sort((a, b) => b.amount - a.amount),
     "FF09515E"
   );
@@ -589,7 +597,7 @@ export async function generateXlsxBuffer(
     "Monthly Spend Trend",
     "Month",
     Array.from(monthMap.entries())
-      .map(([label, d]) => ({ label, amount: d.amount, count: d.count }))
+      .map(([label, d]) => ({ label, amount: d.paise / 100, count: d.count }))
       .sort((a, b) => a.label.localeCompare(b.label)),
     "FF148587"
   );
@@ -598,7 +606,7 @@ export async function generateXlsxBuffer(
     "Top Vendors",
     "Vendor",
     Array.from(vendorMap.entries())
-      .map(([label, d]) => ({ label, amount: d.amount, count: d.count }))
+      .map(([label, d]) => ({ label, amount: d.paise / 100, count: d.count }))
       .sort((a, b) => b.amount - a.amount)
       .slice(0, 10),
     "FFAA8453"

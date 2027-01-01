@@ -24,7 +24,9 @@ export function useLiveRefresh({
 }: UseLiveRefreshOptions = {}) {
   const router = useRouter();
   const onRefreshRef = React.useRef(onRefresh);
-  onRefreshRef.current = onRefresh;
+  React.useEffect(() => {
+    onRefreshRef.current = onRefresh;
+  }, [onRefresh]);
 
   const trigger = React.useCallback(() => {
     if (typeof document !== "undefined" && document.visibilityState !== "visible") {

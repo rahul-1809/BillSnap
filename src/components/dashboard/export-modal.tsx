@@ -37,7 +37,9 @@ export function ExportModal({
   const [warning, setWarning] = React.useState<string | null>(null);
   const [done, setDone] = React.useState(false);
 
-  React.useEffect(() => {
+  const [prevOpen, setPrevOpen] = React.useState(open);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
     if (open) {
       setFrom(defaultFrom);
       setTo(defaultTo);
@@ -45,7 +47,7 @@ export function ExportModal({
       setWarning(null);
       setDone(false);
     }
-  }, [open, defaultFrom, defaultTo]);
+  }
 
   React.useEffect(() => {
     if (!open) return;

@@ -250,6 +250,17 @@ describe("expense-schemas", () => {
       expect(parsed.success).toBe(true);
     });
 
+    it("rejects Director no-bill submission with empty or whitespace notes", () => {
+      expect(
+        directorSubmitSchema.safeParse({
+          hasBill: false,
+          amountPaise: 45000,
+          category: "Transport",
+          notes: "   ",
+        }).success
+      ).toBe(false);
+    });
+
     it("rejects Director no-bill submission with zero or negative amount", () => {
       expect(
         directorSubmitSchema.safeParse({

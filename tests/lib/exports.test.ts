@@ -6,6 +6,7 @@ import {
   generateHtmlReport,
   generateXlsxBuffer,
   generateZipBuffer,
+  neutralizeCsvFormula,
   type ExportSourceExpense,
 } from "@/lib/exports";
 
@@ -193,5 +194,43 @@ describe("exports helpers", () => {
     // Escapes raw quotes/special chars
     expect(html).toContain("&quot;Spice&quot;");
     expect(html).toContain("Spend by Category");
+  });
+
+  it("neutralizes CSV formula payloads even with leading spaces or newlines", () => {
+    expect(neutralizeCsvFormula("=1+1")).toBe("'=1+1");
+    expect(neutralizeCsvFormula("+CMD|calc")).toBe("'+CMD|calc");
+    expect(neutralizeCsvFormula("-2+3")).toBe("'-2+3");
+    expect(neutralizeCsvFormula("@SUM(A1)")).toBe("'@SUM(A1)");
+    expect(neutralizeCsvFormula(" =1+1")).toBe("' =1+1");
+    expect(neutralizeCsvFormula("  +1+1")).toBe("'  +1+1");
+    expect(neutralizeCsvFormula("\t=1+1")).toBe("'\t=1+1");
+    expect(neutralizeCsvFormula("\r=1+1")).toBe("'\r=1+1");
+    expect(neutralizeCsvFormula("\n=1+1")).toBe("'\n=1+1");
+    expect(neutralizeCsvFormula("Grand Spice Goa")).toBe("Grand Spice Goa");
+  });
+
+  it("sums integer paise accurately without floating-point drift in Money Flow and HTML", async () => {
+    const rows = buildExportRows([
+      {
+        ...sampleExpenses[0],
+        id: "44444444-4444-4444-8444-444444444444",
+        amountPaise: 10,
+      },
+      {
+        ...sampleExpenses[0],
+        id: "55555555-5555-4555-8555-555555555555",
+        amountPaise: 20,
+      },
+    ]);
+    expect(rows[0].amountPaise).toBe(10);
+    expect(rows[1].amountPaise).toBe(20);
+
+    const xlsx = await generateXlsxBuffer(rows);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(xlsx as unknown as Parameters<typeof wb.xlsx.load>[0]);
+    expect(wb.getWorksheet("Money Flow")!.getCell("A4").value).toBe(0.3);
+
+    const html = generateHtmlReport(rows);
+    expect(html).toContain("₹0.30");
   });
 });

@@ -11,3 +11,6 @@ BillSnap enforces private bill-file access in application code (`src/app/api/exp
    - Scope `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` strictly to **Object Read & Write** on the single BillSnap bucket (not account-wide Admin).
 4. **Backups / Object Lifecycle:**
    - Enable periodic replication or backups of the R2 bucket independently of PostgreSQL backups (DB backups do not include bill files).
+   - Configure an optional lifecycle rule or periodic cleanup job to prune abandoned uploads under `bills/` that are not referenced by any `expenses.file_key` row (e.g., users who closed `/submit` after uploading without submitting).
+5. **Key Rotation:**
+   - Rotate `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` periodically (and immediately on suspected exposure). Rotate `AUTH_SECRET` (invalidates active sessions), `GEMINI_API_KEY`, and `HEALTHCHECK_TOKEN` via Railway environment variables and redeploy.

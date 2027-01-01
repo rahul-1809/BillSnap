@@ -5,6 +5,7 @@ import { db } from "@/db";
 import { categories, expenseAuditLogs, expenses } from "@/db/schema";
 import { requireRole } from "@/lib/auth-helpers";
 import { handleApiError } from "@/lib/api-error";
+import { getTodayIstIsoDate } from "@/lib/date";
 import {
   directorSubmitSchema,
   normalizeCategoryKey,
@@ -27,7 +28,7 @@ const listExpensesQuerySchema = z.object({
 });
 
 function getTodayIsoDate(): string {
-  return new Date().toISOString().slice(0, 10);
+  return getTodayIstIsoDate();
 }
 
 const EXPENSE_RESPONSE_COLUMNS = {

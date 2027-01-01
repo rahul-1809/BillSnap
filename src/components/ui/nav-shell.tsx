@@ -78,34 +78,36 @@ export interface NavShellProps {
 export function NavShell({ user, activeHref, children }: NavShellProps) {
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = React.useState(false);
-  const [pendingHref, setPendingHref] = React.useState<string | null>(null);
-  const [showProgress, setShowProgress] = React.useState(false);
+  const [pendingNav, setPendingNav] = React.useState<{
+    href: string;
+    from: string;
+  } | null>(null);
+  const [progressHref, setProgressHref] = React.useState<string | null>(null);
 
   // Refresh router cache only on app/tab resume or reconnect — never blindly wipe cache while navigating
   useLiveRefresh({ intervalMs: 0, refreshRouter: true });
 
-  // Clear optimistic pending indicator once the route finishes changing
-  React.useEffect(() => {
-    setPendingHref(null);
-    setShowProgress(false);
-  }, [pathname]);
+  // Derive active pending target cleanly (clears automatically once pathname changes)
+  const pendingHref =
+    pendingNav && pendingNav.from === pathname && pendingNav.href !== pathname
+      ? pendingNav.href
+      : null;
 
   // Only show the slim progress bar if navigation takes >150ms (cached switches stay 100% instant & silent)
   React.useEffect(() => {
-    if (!pendingHref || pendingHref === pathname) {
-      setShowProgress(false);
+    if (!pendingHref) {
       return;
     }
-    const timer = setTimeout(() => setShowProgress(true), 150);
+    const timer = setTimeout(() => setProgressHref(pendingHref), 150);
     return () => clearTimeout(timer);
-  }, [pendingHref, pathname]);
+  }, [pendingHref]);
 
+  const showProgress = Boolean(pendingHref && progressHref === pendingHref);
   const activePath = pendingHref ?? activeHref ?? pathname;
-  const isNavigating = pendingHref !== null && pendingHref !== pathname;
 
   function handleNavClick(href: string) {
     if (href !== pathname) {
-      setPendingHref(href);
+      setPendingNav({ href, from: pathname });
     }
   }
 

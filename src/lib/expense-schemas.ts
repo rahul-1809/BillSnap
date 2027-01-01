@@ -78,7 +78,11 @@ const directorNoBillSchema = z.object({
   hasBill: z.literal(false),
   amountPaise: positivePaiseSchema,
   category: categorySchema,
-  notes: notesSchema,
+  notes: z
+    .string()
+    .trim()
+    .min(1, "Please explain why there is no bill in the notes.")
+    .max(1000, "Notes must be under 1,000 characters"),
 });
 
 export const directorSubmitSchema = z.discriminatedUnion("hasBill", [

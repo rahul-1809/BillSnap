@@ -20,6 +20,10 @@ import {
 
 export const runtime = "nodejs";
 
+const MAX_ZIP_BILL_FILES = 50;
+const MAX_ZIP_TOTAL_BYTES = 100 * 1024 * 1024; // 100 MB raw bill files per ZIP
+const ZIP_FETCH_CONCURRENCY = 5;
+
 function buildFileSlug(from: string | null, to: string | null): string {
   if (from && to) return `${from}_to_${to}`;
   if (from) return `from_${from}`;
@@ -132,7 +136,7 @@ export async function GET(request: NextRequest) {
 
     const dataBuffer =
       formatParam === "csv"
-        ? Buffer.from(generateCsv(exportRows), "utf8")
+        ? Buffer.from(`\uFEFF${generateCsv(exportRows)}`, "utf8")
         : formatParam === "html"
           ? Buffer.from(
               generateHtmlReport(exportRows, {
@@ -148,20 +152,57 @@ export async function GET(request: NextRequest) {
             });
 
     if (includeFiles) {
+      const fileRows = exportRows.filter(
+        (row): row is typeof row & { fileKey: string } =>
+          Boolean(row.billFileName && row.fileKey)
+      );
+
+      if (fileRows.length > MAX_ZIP_BILL_FILES) {
+        return NextResponse.json(
+          {
+            error: `ZIP export supports up to ${MAX_ZIP_BILL_FILES} bill files at once (this range has ${fileRows.length}). Please choose a narrower date range or export without bill files.`,
+          },
+          { status: 400, headers: { "Cache-Control": "no-store" } }
+        );
+      }
+
       const billFiles: ZipBillFile[] = [];
       const missingFiles: string[] = [];
-      for (const row of exportRows) {
-        if (row.billFileName && row.fileKey) {
-          try {
-            const buffer = await getBillObjectBuffer(row.fileKey);
-            billFiles.push({ name: row.billFileName, buffer });
-          } catch (fetchErr) {
-            console.error(
-              `Failed to fetch bill file from R2 for export (${row.billFileName}):`,
-              fetchErr
-            );
-            missingFiles.push(row.billFileName);
+      let totalBytes = 0;
+
+      for (let i = 0; i < fileRows.length; i += ZIP_FETCH_CONCURRENCY) {
+        const batch = fileRows.slice(i, i + ZIP_FETCH_CONCURRENCY);
+        const results = await Promise.all(
+          batch.map(async (row) => {
+            try {
+              const buffer = await getBillObjectBuffer(row.fileKey);
+              return { ok: true as const, name: row.billFileName, buffer };
+            } catch (fetchErr) {
+              console.error(
+                `Failed to fetch bill file from R2 for export (${row.billFileName}):`,
+                fetchErr
+              );
+              return { ok: false as const, name: row.billFileName };
+            }
+          })
+        );
+
+        for (const result of results) {
+          if (!result.ok) {
+            missingFiles.push(result.name);
+            continue;
           }
+          totalBytes += result.buffer.length;
+          if (totalBytes > MAX_ZIP_TOTAL_BYTES) {
+            return NextResponse.json(
+              {
+                error:
+                  "Total bill file size exceeds the 100 MB ZIP export limit. Please choose a narrower date range or export without bill files.",
+              },
+              { status: 400, headers: { "Cache-Control": "no-store" } }
+            );
+          }
+          billFiles.push({ name: result.name, buffer: result.buffer });
         }
       }
 
