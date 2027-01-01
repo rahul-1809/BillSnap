@@ -1,7 +1,9 @@
 import crypto from "node:crypto";
 import type { UserRole } from "@/db/schema";
 
-const SETUP_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+export const BCRYPT_COST = 12;
+export const INVITE_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+export const RESET_TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
 export interface SessionUser {
   id: string;
@@ -28,14 +30,14 @@ export function hashSetupToken(raw: string): string {
  * Generates a one-time setup/reset token for invite-only password setup.
  * Raw token is shown once to the Manager; only SHA-256 hash is stored in DB.
  */
-export function generateSetupToken(): {
+export function generateSetupToken(ttlMs = INVITE_TOKEN_TTL_MS): {
   raw: string;
   hash: string;
   expiresAt: Date;
 } {
   const raw = crypto.randomBytes(32).toString("base64url");
   const hash = hashSetupToken(raw);
-  const expiresAt = new Date(Date.now() + SETUP_TOKEN_TTL_MS);
+  const expiresAt = new Date(Date.now() + ttlMs);
   return { raw, hash, expiresAt };
 }
 
@@ -106,6 +108,7 @@ export async function requireRole(roles: UserRole[]): Promise<SessionUser> {
       email: users.email,
       role: users.role,
       isActive: users.isActive,
+      sessionVersion: users.sessionVersion,
     })
     .from(users)
     .where(eq(users.id, session.user.id))
@@ -113,6 +116,13 @@ export async function requireRole(roles: UserRole[]): Promise<SessionUser> {
 
   if (!dbUser || !dbUser.isActive) {
     throw new AuthError(401, "Your account is no longer active");
+  }
+
+  if (
+    typeof session.user.sessionVersion !== "number" ||
+    dbUser.sessionVersion !== session.user.sessionVersion
+  ) {
+    throw new AuthError(401, "Your session has expired. Please sign in again.");
   }
 
   if (!roles.includes(dbUser.role)) {

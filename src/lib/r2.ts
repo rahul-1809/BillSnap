@@ -2,8 +2,13 @@ import {
   S3Client,
   PutObjectCommand,
   GetObjectCommand,
+  HeadObjectCommand,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import {
+  isAllowedMimeType,
+  sanitizeDownloadFileName,
+} from "@/lib/upload-validation";
 
 let cachedClient: S3Client | null = null;
 
@@ -57,15 +62,77 @@ export async function uploadBillObject(
   );
 }
 
+export interface HeadBillObjectResult {
+  contentType: string | null;
+  contentLength: number;
+}
+
+export async function headBillObject(
+  key: string
+): Promise<HeadBillObjectResult | null> {
+  const { client, bucketName } = getR2Client();
+
+  try {
+    const response = await client.send(
+      new HeadObjectCommand({
+        Bucket: bucketName,
+        Key: key,
+      })
+    );
+    return {
+      contentType: response.ContentType?.trim().toLowerCase() ?? null,
+      contentLength:
+        typeof response.ContentLength === "number" ? response.ContentLength : 0,
+    };
+  } catch (err) {
+    const status = (
+      err as { $metadata?: { httpStatusCode?: number }; name?: string }
+    );
+    if (
+      status?.name === "NotFound" ||
+      status?.name === "NoSuchKey" ||
+      status?.$metadata?.httpStatusCode === 404
+    ) {
+      return null;
+    }
+    throw err;
+  }
+}
+
+export interface SignedBillUrlOptions {
+  contentType?: string | null;
+  fileName?: string | null;
+  download?: boolean;
+}
+
 export async function getSignedBillUrl(
   key: string,
-  expiresInSeconds = 300
+  expiresInSeconds = 300,
+  options: SignedBillUrlOptions = {}
 ): Promise<string> {
   const { client, bucketName } = getR2Client();
+
+  const safeContentType =
+    options.contentType && isAllowedMimeType(options.contentType)
+      ? options.contentType.trim().toLowerCase()
+      : undefined;
+
+  const safeFileName = options.fileName
+    ? sanitizeDownloadFileName(options.fileName)
+    : undefined;
+
+  // Force attachment when explicitly downloading or when content type is unknown/non-standard
+  const dispositionType =
+    options.download || !safeContentType ? "attachment" : "inline";
+  const responseContentDisposition = safeFileName
+    ? `${dispositionType}; filename="${safeFileName}"`
+    : dispositionType;
 
   const command = new GetObjectCommand({
     Bucket: bucketName,
     Key: key,
+    ResponseContentType: safeContentType ?? "application/octet-stream",
+    ResponseContentDisposition: responseContentDisposition,
   });
 
   return getSignedUrl(client, command, { expiresIn: expiresInSeconds });

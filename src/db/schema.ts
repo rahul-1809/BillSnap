@@ -63,6 +63,7 @@ export const users = pgTable(
     }),
     googleId: text("google_id"),
     avatar: text("avatar"),
+    sessionVersion: integer("session_version").notNull().default(0),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
@@ -181,4 +182,41 @@ export const expenseAuditLogs = pgTable(
       .defaultNow(),
   },
   (table) => [index("audit_logs_expense_idx").on(table.expenseId)]
+);
+
+export const rateLimits = pgTable(
+  "rate_limits",
+  {
+    key: text("key").primaryKey(),
+    count: integer("count").notNull().default(1),
+    resetAt: timestamp("reset_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [index("rate_limits_reset_at_idx").on(table.resetAt)]
+);
+
+export const billExtractions = pgTable(
+  "bill_extractions",
+  {
+    fileKey: text("file_key").primaryKey(),
+    uploadedById: uuid("uploaded_by_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    aiStatus: aiStatusEnum("ai_status").notNull(),
+    billDate: date("bill_date"),
+    vendorName: text("vendor_name"),
+    amountPaise: bigint("amount_paise", { mode: "number" }),
+    suggestedCategories: jsonb("suggested_categories")
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+    aiError: text("ai_error"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("bill_extractions_uploaded_by_idx").on(table.uploadedById),
+    index("bill_extractions_expires_at_idx").on(table.expiresAt),
+  ]
 );

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   ALLOWED_MIME_TYPES,
   MAX_FILE_SIZE_BYTES,
+  matchesFileSignature,
+  sanitizeDownloadFileName,
   validateBillFile,
 } from "@/lib/upload-validation";
 import {
@@ -107,6 +109,33 @@ describe("validateBillFile", () => {
         sizeBytes: MAX_FILE_SIZE_BYTES,
       })
     ).toEqual({ ok: true });
+  });
+
+  it("verifies magic-byte file signatures against declared MIME types", () => {
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
+    const webp = Buffer.from("RIFF1234WEBPVP8 ");
+    const pdf = Buffer.from("%PDF-1.7\n1 0 obj");
+    const heic = Buffer.from([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63]);
+    const fakeHtml = Buffer.from("<html><script>alert(1)</script></html>");
+
+    expect(matchesFileSignature(jpeg, "image/jpeg")).toBe(true);
+    expect(matchesFileSignature(png, "image/png")).toBe(true);
+    expect(matchesFileSignature(webp, "image/webp")).toBe(true);
+    expect(matchesFileSignature(pdf, "application/pdf")).toBe(true);
+    expect(matchesFileSignature(heic, "image/heic")).toBe(true);
+    expect(matchesFileSignature(fakeHtml, "image/jpeg")).toBe(false);
+    expect(matchesFileSignature(fakeHtml, "application/pdf")).toBe(false);
+    expect(matchesFileSignature(png, "image/jpeg")).toBe(false);
+    expect(matchesFileSignature(Buffer.from([0xff, 0xd8]), "image/jpeg")).toBe(false);
+  });
+
+  it("sanitizes Content-Disposition filenames", () => {
+    expect(sanitizeDownloadFileName('../../etc/passwd')).toBe("passwd");
+    expect(sanitizeDownloadFileName('bill"\r\nX-Injected: 1.pdf')).toBe(
+      "billX-Injected: 1.pdf"
+    );
+    expect(sanitizeDownloadFileName("")).toBe("bill");
   });
 });
 

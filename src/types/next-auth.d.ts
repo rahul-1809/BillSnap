@@ -7,6 +7,7 @@ declare module "next-auth" {
     id?: string;
     role?: UserRole;
     avatar?: string | null;
+    sessionVersion?: number;
   }
 
   interface Session {
@@ -16,6 +17,7 @@ declare module "next-auth" {
       email: string;
       role: UserRole;
       avatar?: string | null;
+      sessionVersion?: number;
     };
   }
 }
@@ -26,5 +28,6 @@ declare module "next-auth/jwt" {
     role?: UserRole;
     avatar?: string | null;
     isActive?: boolean;
+    sessionVersion?: number;
   }
 }

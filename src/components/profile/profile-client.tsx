@@ -128,6 +128,12 @@ export function ProfileClient({ initialProfile }: { initialProfile: ProfileData 
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
+      if (data.requireReauth) {
+        setPasswordMessage("Password updated. Redirecting to sign in...");
+        await signOut({ redirect: false });
+        window.location.replace("/login?passwordChanged=1");
+        return;
+      }
       setPasswordMessage("Password updated successfully.");
     } catch {
       setPasswordError("Network error while updating password.");

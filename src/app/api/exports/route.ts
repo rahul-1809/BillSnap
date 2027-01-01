@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, asc, eq, gte, lte, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { AuthError, requireRole } from "@/lib/auth-helpers";
+import { requireRole } from "@/lib/auth-helpers";
+import { handleApiError } from "@/lib/api-error";
+import { getRequiredAppOrigin } from "@/lib/env";
 import { db } from "@/db";
 import { expenses, users } from "@/db/schema";
 import { isValidCalendarDate } from "@/lib/expense-schemas";
 import { getBillObjectBuffer } from "@/lib/r2";
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import {
   buildExportRows,
   generateCsv,
@@ -26,7 +29,7 @@ function buildFileSlug(from: string | null, to: string | null): string {
 
 export async function GET(request: NextRequest) {
   try {
-    await requireRole(["DIRECTOR", "MANAGER"]);
+    const user = await requireRole(["DIRECTOR", "MANAGER"]);
 
     const { searchParams } = new URL(request.url);
     const fromParam = searchParams.get("from")?.trim() || null;
@@ -34,6 +37,18 @@ export async function GET(request: NextRequest) {
     const formatParam = (searchParams.get("format") || "xlsx").toLowerCase();
     const includeFiles =
       formatParam !== "html" && searchParams.get("includeFiles") === "true";
+
+    const limit = await checkRateLimit(
+      includeFiles ? `export:zip:user:${user.id}` : `export:data:user:${user.id}`,
+      includeFiles ? 5 : 20,
+      5 * 60
+    );
+    if (!limit.allowed) {
+      return rateLimitResponse(
+        limit.retryAfterSeconds,
+        "Export limit reached. Please wait a few minutes and try again."
+      );
+    }
 
     if (
       formatParam !== "xlsx" &&
@@ -66,6 +81,8 @@ export async function GET(request: NextRequest) {
         { status: 400 }
       );
     }
+
+    const requestOrigin = getRequiredAppOrigin();
 
     const conditions: SQL[] = [eq(expenses.status, "APPROVED")];
     if (fromParam) {
@@ -104,8 +121,6 @@ export async function GET(request: NextRequest) {
     const slug = buildFileSlug(fromParam, toParam);
     const dataFileName = `billsnap-expenses-${slug}.${formatParam}`;
 
-    const requestOrigin =
-      process.env.AUTH_URL?.replace(/\/+$/, "") || new URL(request.url).origin;
     const rangeLabel =
       fromParam && toParam
         ? `${fromParam} to ${toParam}`
@@ -162,6 +177,7 @@ export async function GET(request: NextRequest) {
         "Content-Type": "application/zip",
         "Content-Disposition": `attachment; filename="${zipName}"`,
         "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
       };
       if (missingFiles.length > 0) {
         headers["X-BillSnap-Missing-Files"] = String(missingFiles.length);
@@ -180,22 +196,25 @@ export async function GET(request: NextRequest) {
           ? "text/html; charset=utf-8"
           : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
+    const headers: Record<string, string> = {
+      "Content-Type": contentType,
+      "Content-Disposition": `attachment; filename="${dataFileName}"`,
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    };
+    if (formatParam === "html") {
+      headers["Content-Security-Policy"] = "sandbox";
+    }
+
     return new NextResponse(new Uint8Array(dataBuffer), {
       status: 200,
-      headers: {
-        "Content-Type": contentType,
-        "Content-Disposition": `attachment; filename="${dataFileName}"`,
-        "Cache-Control": "no-store",
-      },
+      headers,
     });
   } catch (err) {
-    if (err instanceof AuthError) {
-      return NextResponse.json({ error: err.message }, { status: err.status });
-    }
-    console.error("Exports GET error:", err);
-    return NextResponse.json(
-      { error: "Could not generate export file." },
-      { status: 500 }
+    return handleApiError(
+      err,
+      "exports GET",
+      "Could not generate export file."
     );
   }
 }

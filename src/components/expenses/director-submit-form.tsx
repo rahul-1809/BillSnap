@@ -241,7 +241,6 @@ export function DirectorSubmitForm({
             category: effectiveCategory,
             notes: notes.trim(),
             ...uploadedFile,
-            ...aiData,
           }
         : {
             hasBill: false,

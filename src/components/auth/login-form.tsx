@@ -28,6 +28,7 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
   const searchParams = useSearchParams();
   const errorParam = searchParams.get("error");
   const setupDone = searchParams.get("setup") === "success";
+  const passwordChanged = searchParams.get("passwordChanged") === "1";
 
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -120,6 +121,15 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
           className="rounded-[var(--radius-md)] border border-[var(--color-success)]/25 bg-[var(--color-success-bg)] px-4 py-3 text-sm text-[var(--color-success)]"
         >
           Your password is set. Sign in below with your email and new password.
+        </div>
+      ) : null}
+
+      {passwordChanged ? (
+        <div
+          role="status"
+          className="rounded-[var(--radius-md)] border border-[var(--color-success)]/25 bg-[var(--color-success-bg)] px-4 py-3 text-sm text-[var(--color-success)]"
+        >
+          Password updated and previous sessions were signed out. Please sign in again.
         </div>
       ) : null}
 

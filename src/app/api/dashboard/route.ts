@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { inArray } from "drizzle-orm";
-import { AuthError, requireRole } from "@/lib/auth-helpers";
+import { requireRole } from "@/lib/auth-helpers";
+import { handleApiError } from "@/lib/api-error";
 import { db } from "@/db";
 import { expenses } from "@/db/schema";
 import { isValidCalendarDate } from "@/lib/expense-schemas";
@@ -55,13 +56,10 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(metrics);
   } catch (err) {
-    if (err instanceof AuthError) {
-      return NextResponse.json({ error: err.message }, { status: err.status });
-    }
-    console.error("Dashboard GET error:", err);
-    return NextResponse.json(
-      { error: "Could not load dashboard metrics." },
-      { status: 500 }
+    return handleApiError(
+      err,
+      "dashboard GET",
+      "Could not load dashboard metrics."
     );
   }
 }

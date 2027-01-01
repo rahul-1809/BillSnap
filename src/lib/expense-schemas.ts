@@ -17,20 +17,13 @@ export function isValidCalendarDate(val: string): boolean {
   return date.toISOString().slice(0, 10) === val;
 }
 
-const optionalIsoDateSchema = z
-  .string()
-  .trim()
-  .refine(isValidCalendarDate, "Enter a valid calendar date (YYYY-MM-DD)")
-  .optional()
-  .nullable();
-
 const requiredIsoDateSchema = z
   .string()
   .trim()
   .refine(isValidCalendarDate, "Please choose a valid bill date");
 
 const positivePaiseSchema = z
-  .number({ invalid_type_error: "Amount must be a valid number" })
+  .number({ error: "Amount must be a valid number" })
   .int("Amount must be a whole number of paise")
   .positive("Amount must be greater than ₹0.00")
   .max(Number.MAX_SAFE_INTEGER, "Amount is too large");
@@ -68,19 +61,10 @@ const requiredFileFieldsShape = {
     .max(255, "File name is too long."),
   fileMimeType: z.enum(ALLOWED_MIME_TYPES),
   fileSizeBytes: z
-    .number({ invalid_type_error: "Uploaded file size is required." })
+    .number({ error: "Uploaded file size is required." })
     .int()
     .positive("Uploaded file cannot be empty.")
     .max(MAX_FILE_SIZE_BYTES, "File exceeds the 15 MB limit."),
-};
-
-const aiFieldsShape = {
-  aiStatus: z.enum(["SUCCESS", "FAILED", "SKIPPED"]).optional(),
-  aiBillDate: optionalIsoDateSchema,
-  aiVendorName: optionalVendorSchema,
-  aiAmountPaise: z.number().int().positive().optional().nullable(),
-  aiSuggestedCategories: z.array(z.string().trim().min(1).max(80)).max(10).optional(),
-  aiError: z.string().trim().max(500).optional().nullable(),
 };
 
 const directorWithBillSchema = z.object({
@@ -88,7 +72,6 @@ const directorWithBillSchema = z.object({
   category: categorySchema,
   notes: notesSchema,
   ...requiredFileFieldsShape,
-  ...aiFieldsShape,
 });
 
 const directorNoBillSchema = z.object({
@@ -113,7 +96,6 @@ const staffWithBillSchema = z.object({
   category: categorySchema,
   notes: notesSchema,
   ...requiredFileFieldsShape,
-  ...aiFieldsShape,
 });
 
 const staffNoBillSchema = z.object({

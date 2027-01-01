@@ -1,4 +1,4 @@
-import archiver from "archiver";
+import { ZipArchive } from "archiver";
 import ExcelJS from "exceljs";
 import type { ExpenseStatus } from "@/db/schema";
 import { formatInr } from "@/lib/money";
@@ -627,7 +627,7 @@ export async function generateZipBuffer({
   missingFiles = [],
 }: GenerateZipInput): Promise<Buffer> {
   return new Promise<Buffer>((resolve, reject) => {
-    const archive = archiver("zip", { zlib: { level: 6 } });
+    const archive = new ZipArchive({ zlib: { level: 6 } });
     const chunks: Buffer[] = [];
 
     archive.on("data", (chunk: Buffer) => {

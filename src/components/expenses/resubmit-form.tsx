@@ -242,7 +242,6 @@ export function ResubmitForm({
           amountPaise: !isDirectorWithBill ? amountPaise : null,
           noBillReason: isStaff && !hasBill ? noBillReason.trim() : null,
           file: newFile,
-          ai: aiMeta,
         }),
       });
       const data = await res.json().catch(() => ({}));

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { Card } from "@/components/ui/card";
 import { LoginForm } from "@/components/auth/login-form";
+import { isGoogleOAuthConfigured } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
@@ -13,9 +14,7 @@ export default async function LoginPage() {
     redirect(session.user.role === "ASSISTANT" ? "/review" : "/dashboard");
   }
 
-  const googleEnabled = Boolean(
-    process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
-  );
+  const googleEnabled = isGoogleOAuthConfigured();
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center px-4 py-10 bg-[var(--color-background)] safe-top safe-bottom">

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db";
-import { AuthError, requireRole } from "@/lib/auth-helpers";
+import { requireRole } from "@/lib/auth-helpers";
+import { handleApiError } from "@/lib/api-error";
 import { reviewExpense } from "@/lib/expenses";
 
 export const dynamic = "force-dynamic";
@@ -43,72 +44,73 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  let sessionUser;
   try {
-    sessionUser = await requireRole(["MANAGER", "ASSISTANT"]);
-  } catch (err) {
-    if (err instanceof AuthError) {
-      return NextResponse.json({ error: err.message }, { status: err.status });
+    const sessionUser = await requireRole(["MANAGER", "ASSISTANT"]);
+
+    const { id } = await context.params;
+    if (!UUID_REGEX.test(id)) {
+      return NextResponse.json({ error: "Expense not found" }, { status: 404 });
     }
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
 
-  const { id } = await context.params;
-  if (!UUID_REGEX.test(id)) {
-    return NextResponse.json({ error: "Expense not found" }, { status: 404 });
-  }
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid JSON request body." },
+        { status: 400 }
+      );
+    }
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json(
-      { error: "Invalid JSON request body." },
-      { status: 400 }
+    const parsed = reviewRequestSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          error:
+            parsed.error.issues[0]?.message ??
+            "Invalid review request payload.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const result = await db.transaction((tx) =>
+      reviewExpense(tx, {
+        expenseId: id,
+        actor: sessionUser,
+        action: parsed.data.action,
+        fields: parsed.data.fields,
+        reason: parsed.data.reason,
+      })
     );
-  }
 
-  const parsed = reviewRequestSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      {
-        error:
-          parsed.error.issues[0]?.message ?? "Invalid review request payload.",
+    if (!result.ok) {
+      return NextResponse.json(
+        { error: result.message, code: result.code },
+        { status: statusForError(result.code) }
+      );
+    }
+
+    const exp = result.expense;
+    return NextResponse.json({
+      expense: {
+        id: exp.id,
+        status: exp.status,
+        billDate: exp.billDate,
+        vendorName: exp.vendorName,
+        amountPaise: exp.amountPaise,
+        category: exp.category,
+        notes: exp.notes,
+        decisionReason: exp.decisionReason,
+        reviewedById: exp.reviewedById,
+        reviewedAt: exp.reviewedAt,
       },
-      { status: 400 }
+    });
+  } catch (err) {
+    return handleApiError(
+      err,
+      "expenses/[id]/review POST",
+      "Could not save review decision."
     );
   }
-
-  const result = await db.transaction((tx) =>
-    reviewExpense(tx, {
-      expenseId: id,
-      actor: sessionUser,
-      action: parsed.data.action,
-      fields: parsed.data.fields,
-      reason: parsed.data.reason,
-    })
-  );
-
-  if (!result.ok) {
-    return NextResponse.json(
-      { error: result.message, code: result.code },
-      { status: statusForError(result.code) }
-    );
-  }
-
-  const exp = result.expense;
-  return NextResponse.json({
-    expense: {
-      id: exp.id,
-      status: exp.status,
-      billDate: exp.billDate,
-      vendorName: exp.vendorName,
-      amountPaise: exp.amountPaise,
-      category: exp.category,
-      notes: exp.notes,
-      decisionReason: exp.decisionReason,
-      reviewedById: exp.reviewedById,
-      reviewedAt: exp.reviewedAt,
-    },
-  });
 }
